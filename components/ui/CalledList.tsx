@@ -10,16 +10,16 @@ export function CalledList({
   return (
     <aside
       aria-label="Called numbers"
-      className="border-l-3 border-ink p-6 flex flex-col gap-4"
+      className="border-l-3 border-ink p-4 flex flex-col gap-3 min-h-0"
     >
-      <h2 className="text-xl font-extrabold">
+      <h2 className="text-lg font-extrabold">
         Called — {calls.length} of {total}
       </h2>
-      <div className="flex flex-col gap-2 font-mono font-bold text-[22px]">
+      <div className="flex flex-col gap-1.5 font-mono font-bold text-lg min-h-0 overflow-y-auto">
         {calls.map((call) => (
           <div
             key={call.n}
-            className="flex justify-between border-3 border-ink rounded px-3.5 py-2 bg-surface"
+            className="flex justify-between border-3 border-ink rounded px-3 py-1 bg-surface shrink-0"
           >
             <span>{call.n}</span>
             <span>

@@ -9,33 +9,33 @@ export function LobbyPlayerCard({
   ready: boolean;
 }) {
   return (
-    <div className="flex-1 bg-surface border-3 border-ink rounded shadow-hard p-6 flex flex-col gap-3">
+    <div className="flex-1 bg-surface border-3 border-ink rounded shadow-hard p-4 flex flex-col gap-2">
       <div className="flex items-center gap-3">
-        <span className="text-[30px]" aria-hidden="true">
+        <span className="text-2xl" aria-hidden="true">
           {player.symbol}
         </span>
-        <span className="text-2xl font-extrabold">{player.name}</span>
+        <span className="text-xl font-extrabold">{player.name}</span>
       </div>
       {ready ? (
-        <div className="flex items-center gap-2.5 text-lg font-bold text-success">
+        <div className="flex items-center gap-2.5 text-base font-bold text-success">
           <span
             aria-hidden="true"
-            className="inline-flex items-center justify-center w-[22px] h-[22px] bg-success text-paper rounded text-sm"
+            className="inline-flex items-center justify-center w-5 h-5 bg-success text-paper rounded text-sm"
           >
             ✓
           </span>
           Ready
         </div>
       ) : (
-        <div className="flex items-center gap-2.5 text-lg font-bold text-ink-soft">
+        <div className="flex items-center gap-2.5 text-base font-bold text-ink-soft">
           <span
             aria-hidden="true"
-            className="w-[22px] h-[22px] border-3 border-ink-soft rounded box-border"
+            className="w-5 h-5 border-3 border-ink-soft rounded box-border"
           />
           Not ready
         </div>
       )}
-      <div className="text-lg font-bold">
+      <div className="text-base font-bold">
         {player.micOn ? "🎙 Mic on" : "⊘ Mic off"}
       </div>
     </div>
@@ -53,20 +53,20 @@ export function PlayPlayerCard({
 }) {
   return (
     <div
-      className={`${player.speaking ? "border-5 p-3.5" : "border-3 p-4"} border-ink rounded bg-surface flex flex-col gap-1.5`}
+      className={`${player.speaking ? "border-5 p-2.5" : "border-3 p-3"} border-ink rounded bg-surface flex flex-col gap-1`}
     >
       <div className="flex items-center gap-2.5">
-        <span className="text-[22px]" aria-hidden="true">
+        <span className="text-lg" aria-hidden="true">
           {player.symbol}
         </span>
-        <span className="text-xl font-extrabold">{player.name}</span>
+        <span className="text-lg font-extrabold">{player.name}</span>
         {player.speaking && (
-          <span className="text-[15px] font-extrabold border-3 border-ink rounded px-2 py-0.5">
+          <span className="text-xs font-extrabold border-3 border-ink rounded px-1.5 py-0.5">
             speaking
           </span>
         )}
       </div>
-      <div className="flex gap-3 text-base font-bold">
+      <div className="flex gap-3 text-sm font-bold">
         <span className="font-mono">
           {player.letters}/{totalLetters} letters
         </span>

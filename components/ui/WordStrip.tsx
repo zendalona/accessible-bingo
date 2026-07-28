@@ -6,21 +6,18 @@ const colors = {
 interface WordStripProps {
   word: string;
   struck: number;
-  sizePx: number; // letter font size: 104 desktop, 56 mobile, 112 game over
+  // Any CSS length for the letter size, e.g. "clamp(40px, 7vh, 72px)".
+  // Strike bar, underline, and gaps scale in em from it.
+  size: string;
   color?: keyof typeof colors;
 }
 
 export function WordStrip({
   word,
   struck,
-  sizePx,
+  size,
   color = "accent",
 }: WordStripProps) {
-  const large = sizePx >= 100;
-  const barHeight = Math.round(sizePx * 0.08);
-  const overhang = large ? 6 : 4;
-  const gap = large ? 20 : 10;
-  const dotted = large ? 6 : 4;
   const struckLetters = word.slice(0, struck).split("").join(", ");
   const label =
     struck >= word.length
@@ -28,19 +25,22 @@ export function WordStrip({
       : `${word}. ${struck} of ${word.length} letters earned${struck > 0 ? `: ${struckLetters}` : ""}.`;
 
   return (
-    <div className="flex items-baseline" style={{ gap }} aria-label={label}>
+    <div
+      className="flex items-baseline"
+      style={{ fontSize: size, gap: "0.18em" }}
+      aria-label={label}
+    >
       {word.split("").map((letter, i) =>
         i < struck ? (
           <span
             key={i}
             aria-hidden="true"
             className="font-extrabold relative leading-none"
-            style={{ fontSize: sizePx }}
           >
             {letter}
             <span
               className={`absolute top-1/2 -translate-y-1/2 ${colors[color]}`}
-              style={{ left: -overhang, right: -overhang, height: barHeight }}
+              style={{ left: "-0.055em", right: "-0.055em", height: "0.08em" }}
             />
           </span>
         ) : (
@@ -48,10 +48,7 @@ export function WordStrip({
             key={i}
             aria-hidden="true"
             className="font-extrabold leading-none text-ink-soft"
-            style={{
-              fontSize: sizePx,
-              borderBottom: `${dotted}px dotted var(--color-ink-soft)`,
-            }}
+            style={{ borderBottom: "0.055em dotted var(--color-ink-soft)" }}
           >
             {letter}
           </span>

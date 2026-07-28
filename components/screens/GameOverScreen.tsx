@@ -12,44 +12,42 @@ export function GameOverScreen({
   onNextLevel?: () => void;
 }) {
   return (
-    <div className="flex flex-col min-h-screen">
-      <header className="flex justify-between items-center px-10 py-5 border-b-3 border-ink gap-4 flex-wrap">
-        <span className="font-extrabold text-[22px] tracking-[0.04em]">
+    <div className="flex flex-col h-dvh overflow-hidden">
+      <header className="flex justify-between items-center px-8 py-2.5 border-b-3 border-ink gap-4 flex-wrap shrink-0">
+        <span className="font-extrabold text-xl tracking-[0.04em]">
           BINGO · <span className="font-mono">{code}</span>
         </span>
-        <span className="font-bold text-lg text-success">
+        <span className="font-bold text-base text-success">
           🎙 Voice chat still connected
         </span>
       </header>
-      <main className="w-full max-w-[880px] mx-auto px-6 pt-16 pb-20 flex flex-col gap-10 items-center">
-        <h1 className="text-5xl font-extrabold m-0">▲ Priya wins</h1>
-        <div className="overflow-x-auto max-w-full">
-          <WordStrip
-            word={WORD}
-            struck={WORD.length}
-            sizePx={112}
-            color="success"
-          />
-        </div>
-        <div className="w-full flex flex-col gap-3">
-          <h2 className="text-2xl font-extrabold m-0">How it ended</h2>
+      <main className="w-full max-w-[880px] mx-auto px-6 py-4 flex-1 min-h-0 flex flex-col justify-center gap-5 items-center">
+        <h1 className="text-4xl font-extrabold m-0">▲ Priya wins</h1>
+        <WordStrip
+          word={WORD}
+          struck={WORD.length}
+          size="clamp(48px, 11vh, 96px)"
+          color="success"
+        />
+        <div className="w-full flex flex-col gap-2">
+          <h2 className="text-xl font-extrabold m-0">How it ended</h2>
           {gameOverRows.map((row) => (
             <div
               key={row.label}
-              className="flex justify-between items-center border-3 border-ink rounded bg-surface px-6 py-4 text-[19px] font-bold gap-4 flex-wrap"
+              className="flex justify-between items-center border-3 border-ink rounded bg-surface px-5 py-2.5 text-base font-bold gap-4 flex-wrap"
             >
               <span>{row.label}</span>
               <span className="text-ink-soft font-mono">{row.detail}</span>
             </div>
           ))}
         </div>
-        <div className="flex gap-6 flex-wrap justify-center">
-          <Button className="h-24 px-14 text-[26px]" onClick={onRematch}>
+        <div className="flex gap-5 flex-wrap justify-center">
+          <Button className="h-16 px-10 text-xl" onClick={onRematch}>
             Rematch
           </Button>
           <Button
             variant="secondary"
-            className="h-24 px-14 text-[26px]"
+            className="h-16 px-10 text-xl"
             onClick={onNextLevel}
           >
             Next level — 6×6 · WINNER

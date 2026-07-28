@@ -17,15 +17,15 @@ export function CallControls({
         <input
           aria-label="Number to call"
           defaultValue={value}
-          className="w-[88px] h-14 text-2xl font-bold font-mono text-center border-3 border-ink rounded bg-surface text-ink"
+          className="w-[80px] h-12 text-xl font-bold font-mono text-center border-3 border-ink rounded bg-surface text-ink"
         />
-        <Button className="flex-1 h-14 text-lg shadow-hard-sm">
+        <Button className="flex-1 h-12 text-base shadow-hard-sm">
           Call number
         </Button>
         <Button
           variant="secondary"
           aria-label="Speak the number"
-          className="w-14 h-14 text-xl shadow-hard-sm"
+          className="w-12 h-12 text-lg shadow-hard-sm"
         >
           🎙
         </Button>
@@ -34,23 +34,23 @@ export function CallControls({
   }
 
   return (
-    <div className="w-full max-w-[640px] flex flex-col gap-3.5">
-      <div className="flex gap-4 items-stretch">
+    <div className="w-full max-w-[600px] flex flex-col gap-2.5">
+      <div className="flex gap-3 items-stretch">
         <input
           aria-label="Number to call"
           defaultValue={value}
-          className="w-[140px] h-16 text-[30px] font-bold font-mono text-center border-3 border-ink rounded bg-surface text-ink"
+          className="w-[110px] h-12 text-2xl font-bold font-mono text-center border-3 border-ink rounded bg-surface text-ink"
         />
-        <Button className="flex-1 h-16 text-[22px]">Call number</Button>
-        <Button variant="secondary" className="h-16 px-5 text-xl">
+        <Button className="flex-1 h-12 text-lg">Call number</Button>
+        <Button variant="secondary" className="h-12 px-4 text-base">
           🎙 Speak it
         </Button>
       </div>
       {showConfirm && (
-        <div className="flex items-center gap-5 border-5 border-accent rounded bg-surface px-5 py-3">
-          <span className="text-[22px] font-extrabold">Call {value}?</span>
-          <Button className="h-[52px] px-7 text-[19px]">Confirm</Button>
-          <Button variant="secondary" className="h-[52px] px-6 text-[19px]">
+        <div className="flex items-center gap-4 border-5 border-accent rounded bg-surface px-4 py-2">
+          <span className="text-lg font-extrabold">Call {value}?</span>
+          <Button className="h-10 px-5 text-base">Confirm</Button>
+          <Button variant="secondary" className="h-10 px-4 text-base">
             Cancel
           </Button>
         </div>

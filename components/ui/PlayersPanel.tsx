@@ -11,9 +11,9 @@ export function PlayersPanel({
   return (
     <nav
       aria-label="Players"
-      className="border-r-3 border-ink p-6 flex flex-col gap-4"
+      className="border-r-3 border-ink p-4 flex flex-col gap-3 min-h-0"
     >
-      <h2 className="text-xl font-extrabold">Players</h2>
+      <h2 className="text-lg font-extrabold">Players</h2>
       {players.map((player) => (
         <PlayPlayerCard
           key={player.name}
@@ -21,7 +21,7 @@ export function PlayersPanel({
           totalLetters={totalLetters}
         />
       ))}
-      <div className="mt-auto text-base font-bold text-ink-soft">
+      <div className="mt-auto text-sm font-bold text-ink-soft">
         Press ? for shortcuts
       </div>
     </nav>

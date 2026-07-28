@@ -2,8 +2,8 @@ import { levels } from "@/lib/mock";
 
 export function LevelPicker({ selected }: { selected: number }) {
   return (
-    <div className="flex flex-col gap-3">
-      <span className="text-xl font-extrabold">Level</span>
+    <div className="flex flex-col gap-2">
+      <span className="text-lg font-extrabold">Level</span>
       <div
         role="radiogroup"
         aria-label="Level"
@@ -17,7 +17,7 @@ export function LevelPicker({ selected }: { selected: number }) {
               type="button"
               role="radio"
               aria-checked={isSelected}
-              className={`px-5 py-3.5 text-lg cursor-pointer ${i < levels.length - 1 ? "border-r-3 border-ink" : ""} ${
+              className={`px-4 py-2.5 text-base cursor-pointer ${i < levels.length - 1 ? "border-r-3 border-ink" : ""} ${
                 isSelected
                   ? "font-extrabold bg-ink text-paper"
                   : "font-bold bg-transparent text-ink"

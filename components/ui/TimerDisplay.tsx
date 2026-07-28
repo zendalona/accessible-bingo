@@ -8,13 +8,13 @@ export function TimerDisplay({
   alert?: boolean;
 }) {
   return (
-    <div className="flex flex-col justify-center gap-1.5 px-7 py-3 min-w-[170px]">
+    <div className="flex flex-col justify-center gap-1 px-5 py-1.5 min-w-[140px]">
       <span
-        className={`font-mono font-bold text-[30px] ${alert ? "text-danger" : ""}`}
+        className={`font-mono font-bold text-2xl ${alert ? "text-danger" : ""}`}
       >
         {time}
       </span>
-      <div className="h-3 border-3 border-ink rounded overflow-hidden">
+      <div className="h-2.5 border-3 border-ink rounded overflow-hidden">
         <div
           className={`h-full ${alert ? "bg-danger" : "bg-ink"}`}
           style={{ width: `${Math.round(fraction * 100)}%` }}
