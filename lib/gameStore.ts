@@ -4,6 +4,8 @@ import type {
   PlayerResult,
   RoomSnapshot,
 } from "@/server/types";
+import { handleSnapshotAudio } from "@/lib/audio";
+import { getOrCreatePlayerId } from "@/lib/player";
 
 // All room/game state lives here, written only by socket listeners and acks.
 // Components read through the hooks — business logic stays out of JSX.
@@ -39,6 +41,9 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   applySnapshot: (snap) => {
     const prev = get().snapshot;
+    // Earcons are derived from the server-state diff, so audio always
+    // reflects confirmed game state.
+    handleSnapshotAudio(prev, snap, getOrCreatePlayerId());
     // A fresh setup phase (game start / rematch) invalidates old boards & results.
     const freshSetup = snap.status === "setup" && prev?.status !== "setup";
     set({

@@ -5,6 +5,7 @@ import type { LineDescriptor } from "@/server/types";
 import { evaluate, generateBoard, type NearLine } from "@/server/bingoGame";
 import type { GridCell, LineStroke } from "@/components/ui/BingoGrid";
 import { SEAT_SYMBOLS, wordForSize } from "@/lib/levels";
+import { playSound } from "@/lib/audio";
 import { getOrCreatePlayerId } from "@/lib/player";
 import { useGameStore } from "@/lib/gameStore";
 import { useBingoSocket } from "./useBingoSocket";
@@ -93,14 +94,18 @@ export function useBingoGame() {
     [evaluation],
   );
 
-  // Auto-fill a random draft board when a setup phase begins.
+  // Explicit shuffle (button press) gets its earcon; the automatic first
+  // fill on entering setup stays silent under the game-start sound.
   const regenerateBoard = useCallback(() => {
     useGameStore.getState().setDraftBoard(generateBoard(size));
+    playSound("board-shuffled");
   }, [size]);
 
   useEffect(() => {
-    if (status === "setup" && !draftBoard && !submitted) regenerateBoard();
-  }, [status, draftBoard, submitted, regenerateBoard]);
+    if (status === "setup" && !draftBoard && !submitted) {
+      useGameStore.getState().setDraftBoard(generateBoard(size));
+    }
+  }, [status, draftBoard, submitted, size]);
 
   const submitBoard = useCallback(() => {
     const draft = useGameStore.getState().draftBoard;
