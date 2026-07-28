@@ -1,18 +1,55 @@
+"use client";
+
+import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { LobbyPlayerCard } from "@/components/ui/PlayerCard";
 import { MicMeter } from "@/components/ui/MicMeter";
 import { LevelPicker } from "@/components/ui/LevelPicker";
-import { players } from "@/lib/mock";
+import { MAX_PLAYERS, MIN_PLAYERS } from "@/server/types";
+import { SEAT_SYMBOLS } from "@/lib/levels";
+import type { useGameRoom } from "@/lib/hooks/useGameRoom";
 
-export function LobbyScreen({ code }: { code: string }) {
+export function LobbyScreen({
+  code,
+  room,
+}: {
+  code: string;
+  room: ReturnType<typeof useGameRoom>;
+}) {
+  const [copied, setCopied] = useState(false);
+  const { snapshot, players, playerId, me, isHost, canStart } = room;
+  const size = snapshot?.size ?? 5;
+
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard unavailable — the code on screen is the fallback.
+    }
+  };
+
+  const notReady = players.filter((p) => !p.ready);
+  const hint =
+    players.length < MIN_PLAYERS
+      ? "Waiting for more players to join."
+      : notReady.length > 0
+        ? `Waiting for ${notReady
+            .map((p) => (p.id === playerId ? "you" : p.name))
+            .join(" and ")} to be ready.`
+        : isHost
+          ? "Everyone is ready — start when you like."
+          : `Waiting for ${players.find((p) => p.id === snapshot?.hostId)?.name ?? "the host"} to start the game.`;
+
   return (
     <div className="flex flex-col h-dvh overflow-hidden">
       <header className="flex justify-between items-center px-8 py-2.5 border-b-3 border-ink shrink-0">
         <span className="font-extrabold text-xl tracking-[0.04em]">BINGO</span>
         <span className="font-bold text-base text-ink-soft">Lobby</span>
       </header>
-      <main className="w-full max-w-[960px] mx-auto px-6 py-4 flex-1 min-h-0 flex flex-col justify-center gap-5">
+      <main className="w-full max-w-[960px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
         <div className="flex items-center justify-center gap-6 flex-wrap">
           <h1
             className="font-extrabold m-0 tracking-[0.06em] font-mono leading-none"
@@ -20,38 +57,67 @@ export function LobbyScreen({ code }: { code: string }) {
           >
             {code}
           </h1>
-          <Button variant="secondary" className="h-12 px-5 text-lg">
-            ⧉ Copy invite link
+          <Button variant="secondary" className="h-12 px-5 text-lg" onClick={copyInvite}>
+            {copied ? "✓ Copied" : "⧉ Copy invite link"}
           </Button>
         </div>
         <div className="flex flex-col sm:flex-row gap-5">
-          <LobbyPlayerCard player={{ ...players[0], micOn: true }} ready />
-          <LobbyPlayerCard player={players[1]} ready={false} />
-          <div className="flex-1 border-3 border-dashed border-ink-soft rounded p-4 flex items-center justify-center">
-            <span className="text-lg font-bold text-ink-soft text-center">
-              Waiting for player 3…
-            </span>
-          </div>
+          {Array.from({ length: MAX_PLAYERS }, (_, seat) => {
+            const player = players.find((p) => p.seat === seat);
+            if (!player) {
+              return (
+                <div
+                  key={seat}
+                  className="flex-1 border-3 border-dashed border-ink-soft rounded p-4 flex items-center justify-center"
+                >
+                  <span className="text-lg font-bold text-ink-soft text-center">
+                    Waiting for player {seat + 1}…
+                  </span>
+                </div>
+              );
+            }
+            const isYou = player.id === playerId;
+            return (
+              <LobbyPlayerCard
+                key={player.id}
+                player={{
+                  symbol: SEAT_SYMBOLS[player.seat],
+                  name: isYou ? "You" : player.name,
+                  letters: 0,
+                  micOn: true,
+                  connected: player.connected,
+                }}
+                ready={player.ready}
+                onToggleReady={isYou ? () => room.setReady(!me?.ready) : undefined}
+              />
+            );
+          })}
         </div>
         <Panel className="px-6 py-3 flex items-center gap-6 flex-wrap">
           <div className="flex flex-col gap-1 flex-1 min-w-[260px]">
             <span className="text-lg font-extrabold">
-              Audio joined ✓ — mic check
+              Voice chat coming soon
             </span>
             <span className="text-base text-ink-soft">
-              Say something — you’ll hear yourself back.
+              Game announcements carry everything essential.
             </span>
           </div>
           <MicMeter />
         </Panel>
-        <LevelPicker selected={3} />
+        <LevelPicker
+          selectedSize={size}
+          onSelect={isHost ? room.setLevel : undefined}
+          disabled={!isHost}
+        />
         <div className="flex items-center gap-5 flex-wrap">
-          <Button disabled className="h-14 px-8 text-xl">
+          <Button
+            disabled={!canStart}
+            className="h-14 px-8 text-xl"
+            onClick={room.startGame}
+          >
             Start game
           </Button>
-          <span className="text-base font-bold text-ink-soft">
-            Waiting for Priya to be ready and for player 3 to join.
-          </span>
+          <span className="text-base font-bold text-ink-soft">{hint}</span>
         </div>
       </main>
     </div>

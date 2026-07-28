@@ -6,8 +6,5 @@ export default async function RoomPage({
   params: Promise<{ code: string }>;
 }) {
   const { code } = await params;
-  const displayCode = decodeURIComponent(code)
-    .replace(/[-_]+/g, " ")
-    .toUpperCase();
-  return <RoomView code={displayCode} />;
+  return <RoomView code={decodeURIComponent(code)} />;
 }

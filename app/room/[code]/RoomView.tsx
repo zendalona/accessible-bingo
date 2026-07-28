@@ -1,103 +1,98 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { LobbyScreen } from "@/components/screens/LobbyScreen";
 import { SetupScreen } from "@/components/screens/SetupScreen";
-import { PlayScreen, type PlayVariant } from "@/components/screens/PlayScreen";
+import { PlayScreen } from "@/components/screens/PlayScreen";
 import { GameOverScreen } from "@/components/screens/GameOverScreen";
-
-// Room state machine: LOBBY → SETUP → PLAYING → GAME_OVER.
-// Phase 1 drives it with mock state; phase 2 replaces this with the engine.
-type Phase = "lobby" | "setup" | "playing" | "gameover";
+import { useGameRoom } from "@/lib/hooks/useGameRoom";
+import { useBingoGame } from "@/lib/hooks/useBingoGame";
+import { displayCode } from "@/lib/levels";
+import { getPlayerName } from "@/lib/player";
 
 export function RoomView({ code }: { code: string }) {
-  const [phase, setPhase] = useState<Phase>("lobby");
-  const [playVariant, setPlayVariant] = useState<PlayVariant>("your-turn");
+  const router = useRouter();
+  const canonical = useMemo(
+    () => code.trim().toUpperCase().replace(/[\s_]+/g, "-"),
+    [code],
+  );
+  const display = displayCode(canonical);
+
+  // Registration gate: no name yet → collect it on the home screen first.
+  const [named, setNamed] = useState(false);
+  useEffect(() => {
+    if (!getPlayerName()) {
+      router.replace(`/?join=${canonical.toLowerCase()}`);
+    } else {
+      // localStorage is browser-only; this gate must run post-hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNamed(true);
+    }
+  }, [canonical, router]);
+
+  const room = useGameRoom(named ? canonical : undefined);
+  const game = useBingoGame();
+
+  // Server errors surface in an alert banner, then clear.
+  useEffect(() => {
+    if (!room.lastError) return;
+    const timer = setTimeout(room.clearError, 5000);
+    return () => clearTimeout(timer);
+  }, [room.lastError, room.clearError]);
+
+  let screen: React.ReactNode;
+  if (room.joinError) {
+    screen = (
+      <div className="flex flex-col h-dvh overflow-hidden items-center justify-center gap-5 px-6">
+        <h1 className="text-3xl font-extrabold m-0 text-center">
+          {room.joinError.message}
+        </h1>
+        <Link href="/" className="text-lg">
+          Back to home
+        </Link>
+      </div>
+    );
+  } else if (!room.snapshot) {
+    screen = (
+      <div className="flex flex-col h-dvh overflow-hidden items-center justify-center gap-3">
+        <p className="text-2xl font-extrabold m-0" role="status">
+          Joining <span className="font-mono">{display}</span>…
+        </p>
+        {!room.connected && (
+          <p className="text-base font-bold text-ink-soft m-0">Connecting…</p>
+        )}
+      </div>
+    );
+  } else {
+    switch (room.status) {
+      case "lobby":
+        screen = <LobbyScreen code={display} room={room} />;
+        break;
+      case "setup":
+        screen = <SetupScreen code={display} game={game} />;
+        break;
+      case "playing":
+        screen = <PlayScreen code={display} game={game} />;
+        break;
+      case "finished":
+        screen = <GameOverScreen code={display} game={game} room={room} />;
+        break;
+    }
+  }
 
   return (
     <>
-      {phase === "lobby" && <LobbyScreen code={code} />}
-      {phase === "setup" && <SetupScreen code={code} />}
-      {phase === "playing" && <PlayScreen code={code} variant={playVariant} />}
-      {phase === "gameover" && (
-        <GameOverScreen
-          code={code}
-          onRematch={() => setPhase("setup")}
-          onNextLevel={() => setPhase("setup")}
-        />
-      )}
-
-      {process.env.NODE_ENV === "development" && (
-        <DevPhaseSwitcher
-          phase={phase}
-          playVariant={playVariant}
-          onPhase={setPhase}
-          onPlayVariant={setPlayVariant}
-        />
+      {screen}
+      {room.lastError && (
+        <div
+          role="alert"
+          className="fixed top-3 left-1/2 -translate-x-1/2 z-50 bg-surface border-3 border-ink rounded shadow-hard px-4 py-2 text-base font-extrabold text-danger"
+        >
+          {room.lastError.message}
+        </div>
       )}
     </>
-  );
-}
-
-function DevPhaseSwitcher({
-  phase,
-  playVariant,
-  onPhase,
-  onPlayVariant,
-}: {
-  phase: Phase;
-  playVariant: PlayVariant;
-  onPhase: (p: Phase) => void;
-  onPlayVariant: (v: PlayVariant) => void;
-}) {
-  const options: { label: string; onClick: () => void; active: boolean }[] = [
-    {
-      label: "Lobby",
-      onClick: () => onPhase("lobby"),
-      active: phase === "lobby",
-    },
-    {
-      label: "Setup",
-      onClick: () => onPhase("setup"),
-      active: phase === "setup",
-    },
-    {
-      label: "Play · turn",
-      onClick: () => {
-        onPhase("playing");
-        onPlayVariant("your-turn");
-      },
-      active: phase === "playing" && playVariant === "your-turn",
-    },
-    {
-      label: "Play · wait",
-      onClick: () => {
-        onPhase("playing");
-        onPlayVariant("waiting");
-      },
-      active: phase === "playing" && playVariant === "waiting",
-    },
-    {
-      label: "Over",
-      onClick: () => onPhase("gameover"),
-      active: phase === "gameover",
-    },
-  ];
-
-  return (
-    <div className="fixed bottom-3 right-3 z-50 flex gap-1 bg-surface border-3 border-ink rounded shadow-hard-sm p-1">
-      {options.map((o) => (
-        <button
-          key={o.label}
-          type="button"
-          onClick={o.onClick}
-          className={`text-xs font-extrabold px-2 py-1 rounded cursor-pointer ${
-            o.active ? "bg-ink text-paper" : "text-ink"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
   );
 }

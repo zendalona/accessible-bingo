@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { useGameRoom } from "@/lib/hooks/useGameRoom";
+import { getPlayerName, setPlayerName } from "@/lib/player";
+import { DEFAULT_SIZE } from "@/lib/levels";
 
 // Accepts "tiger moon", "TIGER-MOON", "tigermoon" — normalized live, never on blur.
 function normalizeCode(raw: string): string | null {
@@ -17,11 +20,40 @@ function normalizeCode(raw: string): string | null {
 
 export default function Home() {
   const router = useRouter();
+  const { createRoom } = useGameRoom();
+  const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const normalized = normalizeCode(code);
+  const named = name.trim().length > 0;
+
+  // Restore the stored name; prefill the code when arriving from a room link.
+  // localStorage/URL are browser-only, so this must run post-hydration.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setName(getPlayerName());
+    const join = new URLSearchParams(window.location.search).get("join");
+    if (join) setCode(join.replace(/-/g, " "));
+  }, []);
+
+  const create = async () => {
+    if (!named || creating) return;
+    setCreating(true);
+    setError(null);
+    try {
+      const roomCode = await createRoom(name.trim(), DEFAULT_SIZE);
+      router.push(`/room/${roomCode.toLowerCase()}`);
+    } catch (e) {
+      setError((e as { message?: string }).message ?? "Could not create a room.");
+      setCreating(false);
+    }
+  };
 
   const join = () => {
-    if (normalized) router.push(`/room/${normalized.replace(/ /g, "-")}`);
+    if (!normalized || !named) return;
+    setPlayerName(name.trim());
+    router.push(`/room/${normalized.replace(/ /g, "-")}`);
   };
 
   return (
@@ -29,21 +61,44 @@ export default function Home() {
       <header className="flex justify-between items-center px-8 py-2.5 border-b-3 border-ink shrink-0">
         <span className="font-extrabold text-xl tracking-[0.04em]">BINGO</span>
       </header>
-      <main className="w-full max-w-[560px] mx-auto px-6 py-4 flex-1 min-h-0 flex flex-col justify-center gap-5">
-        <h1 className="text-4xl font-extrabold m-0 text-center tracking-tight">
+      <main className="w-full max-w-[560px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
+        <h1 className="font-extrabold m-0 text-center tracking-tight text-[clamp(26px,5vh,40px)]">
           Play bingo together
         </h1>
-        <p className="text-base text-ink-soft text-center -mt-2 m-0">
+        <p className="text-base text-ink-soft text-center m-0">
           2–3 players · live voice · fully playable by ear
         </p>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="name" className="font-bold text-base">
+            Your name
+          </label>
+          <input
+            id="name"
+            value={name}
+            maxLength={24}
+            onChange={(e) => setName(e.target.value)}
+            className="h-[clamp(40px,7vh,52px)] text-xl font-bold px-4 border-3 border-ink rounded bg-surface text-ink shrink-0"
+          />
+        </div>
         <Button
-          className="h-18 text-2xl"
-          onClick={() => router.push("/room/tiger-moon")}
+          className="h-[clamp(48px,9vh,72px)] text-[clamp(18px,3.2vh,24px)] shrink-0"
+          disabled={!named || creating}
+          onClick={create}
         >
-          Create a room
+          {creating ? "Creating room…" : "Create a room"}
         </Button>
-        <div className="flex flex-col gap-3">
-          <Button variant="secondary" className="h-18 text-2xl" onClick={join}>
+        {error && (
+          <p role="alert" className="text-base font-bold text-danger m-0 text-center">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-col gap-[clamp(6px,1.5vh,12px)]">
+          <Button
+            variant="secondary"
+            className="h-[clamp(48px,9vh,72px)] text-[clamp(18px,3.2vh,24px)] shrink-0"
+            disabled={!named || !normalized}
+            onClick={join}
+          >
             Join a room
           </Button>
           <div className="flex flex-col gap-1.5">
@@ -57,7 +112,7 @@ export default function Home() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") join();
               }}
-              className="h-13 text-xl font-bold font-mono tracking-[0.06em] px-4 border-3 border-ink rounded bg-surface text-ink"
+              className="h-[clamp(40px,7vh,52px)] text-xl font-bold font-mono tracking-[0.06em] px-4 border-3 border-ink rounded bg-surface text-ink shrink-0"
             />
             <div
               role="status"
@@ -69,11 +124,12 @@ export default function Home() {
               >
                 ✓
               </span>
-              Joining {normalized?.toUpperCase()} — press Enter
+              Joining {normalized?.toUpperCase()} —{" "}
+              {named ? "press Enter" : "enter your name first"}
             </div>
           </div>
         </div>
-        <div className="flex justify-center gap-8 pt-4 border-t-3 border-ink">
+        <div className="flex justify-center gap-8 pt-[clamp(8px,2vh,16px)] border-t-3 border-ink">
           <a href="#" className="text-base">
             How to play
           </a>

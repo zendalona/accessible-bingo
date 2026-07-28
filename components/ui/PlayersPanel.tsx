@@ -1,11 +1,10 @@
-import type { MockPlayer } from "@/lib/mock";
-import { PlayPlayerCard } from "./PlayerCard";
+import { PlayPlayerCard, type SeatPlayer } from "./PlayerCard";
 
 export function PlayersPanel({
   players,
   totalLetters,
 }: {
-  players: MockPlayer[];
+  players: SeatPlayer[];
   totalLetters: number;
 }) {
   return (

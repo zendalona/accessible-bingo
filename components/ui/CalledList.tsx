@@ -1,10 +1,14 @@
-import type { calledOrder } from "@/lib/mock";
+export interface CalledEntry {
+  n: number;
+  symbol: string;
+  name: string;
+}
 
 export function CalledList({
   calls,
   total,
 }: {
-  calls: typeof calledOrder;
+  calls: CalledEntry[];
   total: number;
 }) {
   return (

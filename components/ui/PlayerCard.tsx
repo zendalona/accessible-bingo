@@ -1,13 +1,45 @@
-import type { MockPlayer } from "@/lib/mock";
+// View model for player cards — filled from server state by the hooks.
+export interface SeatPlayer {
+  symbol: string;
+  name: string;
+  letters: number;
+  micOn: boolean;
+  speaking?: boolean;
+  connected?: boolean;
+}
 
 // Lobby slot card (screen 1b): symbol + name, ready state, mic state.
+// When `onToggleReady` is set (your own card), the ready row is a button.
 export function LobbyPlayerCard({
   player,
   ready,
+  onToggleReady,
 }: {
-  player: MockPlayer;
+  player: SeatPlayer;
   ready: boolean;
+  onToggleReady?: () => void;
 }) {
+  const readyRow = ready ? (
+    <>
+      <span
+        aria-hidden="true"
+        className="inline-flex items-center justify-center w-5 h-5 bg-success text-paper rounded text-sm"
+      >
+        ✓
+      </span>
+      Ready
+    </>
+  ) : (
+    <>
+      <span
+        aria-hidden="true"
+        className="w-5 h-5 border-3 border-ink-soft rounded box-border"
+      />
+      Not ready
+    </>
+  );
+  const readyClass = `flex items-center gap-2.5 text-base font-bold ${ready ? "text-success" : "text-ink-soft"}`;
+
   return (
     <div className="flex-1 bg-surface border-3 border-ink rounded shadow-hard p-4 flex flex-col gap-2">
       <div className="flex items-center gap-3">
@@ -15,25 +47,21 @@ export function LobbyPlayerCard({
           {player.symbol}
         </span>
         <span className="text-xl font-extrabold">{player.name}</span>
+        {player.connected === false && (
+          <span className="text-sm font-bold text-ink-soft">away</span>
+        )}
       </div>
-      {ready ? (
-        <div className="flex items-center gap-2.5 text-base font-bold text-success">
-          <span
-            aria-hidden="true"
-            className="inline-flex items-center justify-center w-5 h-5 bg-success text-paper rounded text-sm"
-          >
-            ✓
-          </span>
-          Ready
-        </div>
+      {onToggleReady ? (
+        <button
+          type="button"
+          onClick={onToggleReady}
+          aria-pressed={ready}
+          className={`${readyClass} cursor-pointer bg-transparent border-0 p-0 font-sans w-fit`}
+        >
+          {readyRow}
+        </button>
       ) : (
-        <div className="flex items-center gap-2.5 text-base font-bold text-ink-soft">
-          <span
-            aria-hidden="true"
-            className="w-5 h-5 border-3 border-ink-soft rounded box-border"
-          />
-          Not ready
-        </div>
+        <div className={readyClass}>{readyRow}</div>
       )}
       <div className="text-base font-bold">
         {player.micOn ? "🎙 Mic on" : "⊘ Mic off"}
@@ -42,13 +70,13 @@ export function LobbyPlayerCard({
   );
 }
 
-// Play sidebar card (screens 1d/1e): letters progress + mic status,
-// thicker border + "speaking" badge while the player talks.
+// Play sidebar card (screens 1d/1e): letters progress + connection status,
+// thicker border + "speaking" badge while the player talks (voice: phase 3).
 export function PlayPlayerCard({
   player,
   totalLetters,
 }: {
-  player: MockPlayer;
+  player: SeatPlayer;
   totalLetters: number;
 }) {
   return (
@@ -70,7 +98,9 @@ export function PlayPlayerCard({
         <span className="font-mono">
           {player.letters}/{totalLetters} letters
         </span>
-        {player.micOn ? (
+        {player.connected === false ? (
+          <span className="text-danger">⊘ away</span>
+        ) : player.micOn ? (
           <span>🎙 mic on</span>
         ) : (
           <span className="text-danger">⊘ muted</span>

@@ -1,0 +1,123 @@
+// Shared types for server and client. Client code must only import types
+// (and the pure engine) from server/ — never runtime server modules.
+
+export type GameStatus = "lobby" | "setup" | "playing" | "finished";
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 3;
+
+export interface Player {
+  id: string; // UUID generated client-side, stored in localStorage
+  name: string;
+  seat: number; // 0..2, clockwise turn order by join order
+  ready: boolean; // lobby: ready to start · setup: board submitted
+  board?: number[]; // flat, length size² — never sent to other players
+  connected: boolean;
+  disconnectedAt?: number;
+}
+
+export interface Room {
+  code: string; // canonical "TIGER-MOON"
+  size: number; // grid size N (3..8)
+  status: GameStatus;
+  hostId: string;
+  players: Player[];
+  currentTurnSeat: number;
+  calledNumbers: number[];
+  callHistory: CallRecord[];
+  winnerId?: string;
+}
+
+export interface CallRecord {
+  number: number;
+  playerId: string;
+}
+
+export type LineType = "row" | "col" | "diag" | "anti";
+
+export interface LineDescriptor {
+  type: LineType;
+  index: number; // row/col index; 0 for diagonals
+  cells: number[]; // board indices forming the line
+}
+
+// What everyone may see about a player — no board.
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  seat: number;
+  ready: boolean;
+  connected: boolean;
+  letters: number; // completed lines, capped at size
+}
+
+// Room state as sent to clients. `yourBoard` is only present on
+// personalized emits — each socket receives its own board, nobody else's.
+export interface RoomSnapshot {
+  code: string;
+  size: number;
+  status: GameStatus;
+  hostId: string;
+  players: PublicPlayer[];
+  currentTurnSeat: number;
+  calledNumbers: number[];
+  callHistory: CallRecord[];
+  winnerId?: string;
+  yourBoard?: number[];
+}
+
+export interface PlayerResult {
+  playerId: string;
+  name: string;
+  seat: number;
+  letters: number;
+  lines: LineDescriptor[];
+}
+
+export interface GameError {
+  code: string;
+  message: string;
+}
+
+export type Ack<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: GameError };
+
+export interface ClientToServerEvents {
+  create_room: (
+    payload: { name: string; size: number },
+    ack: (res: Ack<{ code: string }>) => void,
+  ) => void;
+  join_room: (
+    payload: { code: string; name: string },
+    ack: (res: Ack<RoomSnapshot>) => void,
+  ) => void;
+  player_ready: (payload: { ready: boolean }) => void;
+  set_level: (payload: { size: number }) => void;
+  start_game: () => void;
+  submit_board: (payload: { board: number[] }) => void;
+  call_number: (payload: { number: number }) => void;
+  rematch: (payload: { size?: number }) => void;
+  leave_room: () => void;
+}
+
+export interface ServerToClientEvents {
+  room_created: (snapshot: RoomSnapshot) => void;
+  player_joined: (player: PublicPlayer) => void;
+  player_left: (payload: { playerId: string; name: string }) => void;
+  room_updated: (snapshot: RoomSnapshot) => void;
+  game_started: (snapshot: RoomSnapshot) => void;
+  game_state_updated: (snapshot: RoomSnapshot) => void;
+  turn_changed: (payload: { seat: number; playerId: string }) => void;
+  winner_declared: (payload: {
+    winnerId: string;
+    results: PlayerResult[];
+  }) => void;
+  error: (error: GameError) => void;
+}
+
+export interface SocketData {
+  playerId: string;
+  name: string;
+  roomCode?: string;
+}

@@ -7,8 +7,8 @@ export interface GridCell {
 }
 
 export interface LineStroke {
-  type: "row" | "col";
-  index: number; // 0-based row/column index
+  type: "row" | "col" | "diag" | "anti";
+  index: number; // 0-based row/column index; 0 for diagonals
 }
 
 interface BingoGridProps {
@@ -72,7 +72,18 @@ export function BingoGrid({
         })}
       </div>
       {lineStrokes.map((stroke, i) =>
-        stroke.type === "row" ? (
+        stroke.type === "diag" || stroke.type === "anti" ? (
+          <div
+            key={i}
+            aria-hidden="true"
+            className="absolute bg-accent z-[3] left-1/2 top-1/2"
+            style={{
+              width: `calc(var(--cell) * ${size} * 1.38)`,
+              height: 6,
+              transform: `translate(-50%, -50%) rotate(${stroke.type === "diag" ? 45 : -45}deg)`,
+            }}
+          />
+        ) : stroke.type === "row" ? (
           <div
             key={i}
             aria-hidden="true"
