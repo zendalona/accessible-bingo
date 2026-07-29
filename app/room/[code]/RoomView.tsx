@@ -13,6 +13,8 @@ import { ShortcutsDialog } from "@/components/ui/ShortcutsDialog";
 import { useGameShortcuts } from "@/lib/hooks/useGameShortcuts";
 import { useGameRoom } from "@/lib/hooks/useGameRoom";
 import { useBingoGame } from "@/lib/hooks/useBingoGame";
+import { useAudioRoom } from "@/lib/hooks/useAudioRoom";
+import { usePushToTalk } from "@/lib/hooks/usePushToTalk";
 import { displayCode } from "@/lib/levels";
 import { getPlayerName } from "@/lib/player";
 
@@ -40,6 +42,15 @@ export function RoomView({ code }: { code: string }) {
   const game = useBingoGame();
 
   const [helpOpen, setHelpOpen] = useState(false);
+
+  // Voice joins once the game room join succeeded; leaving/unmounting
+  // disconnects. Push-to-talk only transmits while voice is actually up
+  // and the help dialog is closed.
+  const voice = useAudioRoom(room.snapshot ? canonical : undefined);
+  usePushToTalk({
+    enabled: (voice.state === "connected" || voice.state === "mic_denied") && !helpOpen,
+  });
+
   useGameShortcuts({
     isMyTurn: game.isMyTurn,
     helpOpen,
