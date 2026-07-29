@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { Panel } from "@/components/ui/Panel";
 import { BingoGrid } from "@/components/ui/BingoGrid";
 import type { useBingoGame } from "@/lib/hooks/useBingoGame";
+import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
+import { useGridCursor } from "@/lib/hooks/useGridCursor";
 
 export function SetupScreen({
   code,
@@ -12,7 +14,9 @@ export function SetupScreen({
   code: string;
   game: ReturnType<typeof useBingoGame>;
 }) {
-  const { size, cells, players, submitted } = game;
+  const { size, cells, players, submitted, board, markedIndices } = game;
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const cursor = useGridCursor(size, board, markedIndices);
   const total = size * size;
   const readyCount = players.filter((p) => p.ready).length;
 
@@ -31,10 +35,18 @@ export function SetupScreen({
           size={size}
           cells={cells}
           cellSize={`min(88px, calc((100dvh - 160px) / ${size}))`}
-          label={`Your board, ${size} by ${size}`}
+          label={`Your board, ${size} by ${size}. Use W A S D or arrow keys to move.`}
+          interactive
+          cursorIndex={cursor.cursorIndex}
+          onCursorMove={cursor.onCursorMove}
+          cellLabel={cursor.cellLabel}
         />
         <div className="flex flex-col gap-4 w-full max-w-[480px]">
-          <h1 className="text-3xl font-extrabold m-0">
+          <h1
+            ref={headingRef}
+            tabIndex={-1}
+            className="text-3xl font-extrabold m-0 outline-none"
+          >
             Fill your {size}×{size} board
           </h1>
           <div className="flex gap-3 items-center flex-wrap">

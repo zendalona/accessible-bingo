@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { ShortcutsDialog } from "@/components/ui/ShortcutsDialog";
+import { Announcer } from "@/components/ui/Announcer";
+import { announce } from "@/lib/announcer";
 import { useGameRoom } from "@/lib/hooks/useGameRoom";
 import { getPlayerName, setPlayerName } from "@/lib/player";
 import { DEFAULT_SIZE } from "@/lib/levels";
@@ -25,6 +28,9 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
   const normalized = normalizeCode(code);
   const named = name.trim().length > 0;
 
@@ -37,8 +43,15 @@ export default function Home() {
     if (join) setCode(join.replace(/-/g, " "));
   }, []);
 
+  // Blocked activations say why and send focus to the field that fixes it —
+  // silence would leave a screen-reader user with no idea what went wrong.
   const create = async () => {
-    if (!named || creating) return;
+    if (creating) return;
+    if (!named) {
+      announce("Enter your name first.", "assertive");
+      nameRef.current?.focus();
+      return;
+    }
     setCreating(true);
     setError(null);
     try {
@@ -51,7 +64,16 @@ export default function Home() {
   };
 
   const join = () => {
-    if (!normalized || !named) return;
+    if (!named) {
+      announce("Enter your name first.", "assertive");
+      nameRef.current?.focus();
+      return;
+    }
+    if (!normalized) {
+      announce("Enter a room code first.", "assertive");
+      codeRef.current?.focus();
+      return;
+    }
     setPlayerName(name.trim());
     router.push(`/room/${normalized.replace(/ /g, "-")}`);
   };
@@ -74,6 +96,7 @@ export default function Home() {
           </label>
           <input
             id="name"
+            ref={nameRef}
             value={name}
             maxLength={24}
             onChange={(e) => setName(e.target.value)}
@@ -82,7 +105,8 @@ export default function Home() {
         </div>
         <Button
           className="h-[clamp(48px,9vh,72px)] text-[clamp(18px,3.2vh,24px)] shrink-0"
-          disabled={!named || creating}
+          softDisabled={!named || creating}
+          aria-label={named ? undefined : "Create a room. Enter your name first."}
           onClick={create}
         >
           {creating ? "Creating room…" : "Create a room"}
@@ -96,7 +120,14 @@ export default function Home() {
           <Button
             variant="secondary"
             className="h-[clamp(48px,9vh,72px)] text-[clamp(18px,3.2vh,24px)] shrink-0"
-            disabled={!named || !normalized}
+            softDisabled={!named || !normalized}
+            aria-label={
+              !named
+                ? "Join a room. Enter your name first."
+                : !normalized
+                  ? "Join a room. Enter a room code first."
+                  : undefined
+            }
             onClick={join}
           >
             Join a room
@@ -107,6 +138,7 @@ export default function Home() {
             </label>
             <input
               id="code"
+              ref={codeRef}
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onKeyDown={(e) => {
@@ -133,11 +165,17 @@ export default function Home() {
           <a href="#" className="text-base">
             How to play
           </a>
-          <a href="#" className="text-base">
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="text-base text-accent font-bold bg-transparent border-0 cursor-pointer p-0 hover:text-accent-strong"
+          >
             Keyboard shortcuts (?)
-          </a>
+          </button>
         </div>
       </main>
+      <Announcer />
+      <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }

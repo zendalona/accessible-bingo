@@ -9,6 +9,7 @@ import { LevelPicker } from "@/components/ui/LevelPicker";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@/server/types";
 import { SEAT_SYMBOLS } from "@/lib/levels";
 import type { useGameRoom } from "@/lib/hooks/useGameRoom";
+import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
 
 export function LobbyScreen({
   code,
@@ -18,6 +19,7 @@ export function LobbyScreen({
   room: ReturnType<typeof useGameRoom>;
 }) {
   const [copied, setCopied] = useState(false);
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const { snapshot, players, playerId, me, isHost, canStart } = room;
   const size = snapshot?.size ?? 5;
 
@@ -52,13 +54,17 @@ export function LobbyScreen({
       <main className="w-full max-w-[960px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
         <div className="flex items-center justify-center gap-6 flex-wrap">
           <h1
-            className="font-extrabold m-0 tracking-[0.06em] font-mono leading-none"
+            ref={headingRef}
+            tabIndex={-1}
+            aria-label={`Lobby. Room code ${code}.`}
+            className="font-extrabold m-0 tracking-[0.06em] font-mono leading-none outline-none"
             style={{ fontSize: "clamp(36px, 8vh, 72px)" }}
           >
             {code}
           </h1>
           <Button variant="secondary" className="h-12 px-5 text-lg" onClick={copyInvite}>
-            {copied ? "✓ Copied" : "⧉ Copy invite link"}
+            <span aria-hidden="true">{copied ? "✓ " : "⧉ "}</span>
+            {copied ? "Copied" : "Copy invite link"}
           </Button>
         </div>
         <div className="flex flex-col sm:flex-row gap-5">
@@ -111,9 +117,10 @@ export function LobbyScreen({
         />
         <div className="flex items-center gap-5 flex-wrap">
           <Button
-            disabled={!canStart}
+            softDisabled={!canStart}
+            aria-label={canStart ? undefined : `Start game. ${hint}`}
             className="h-14 px-8 text-xl"
-            onClick={room.startGame}
+            onClick={() => canStart && room.startGame()}
           >
             Start game
           </Button>

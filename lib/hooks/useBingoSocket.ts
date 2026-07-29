@@ -8,6 +8,7 @@ import type {
 } from "@/server/types";
 import { getOrCreatePlayerId, getPlayerName } from "@/lib/player";
 import { unlockAudio } from "@/lib/audio";
+import { warmUpSpeech } from "@/lib/announcer";
 import { useGameStore } from "@/lib/gameStore";
 
 export type BingoSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -63,13 +64,17 @@ export function useBingoSocket() {
   useEffect(() => {
     const s = getSocket();
     if (!s.connected) s.connect();
-    // Browsers gate audio behind a user gesture — the first interaction
-    // unlocks and preloads every earcon.
-    window.addEventListener("pointerdown", unlockAudio, { once: true });
-    window.addEventListener("keydown", unlockAudio, { once: true });
+    // Browsers gate audio and speech behind a user gesture — the first
+    // interaction unlocks earcons and primes speechSynthesis.
+    const unlock = () => {
+      unlockAudio();
+      warmUpSpeech();
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
     return () => {
-      window.removeEventListener("pointerdown", unlockAudio);
-      window.removeEventListener("keydown", unlockAudio);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
     };
   }, []);
 

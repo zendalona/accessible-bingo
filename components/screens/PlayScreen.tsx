@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { BingoGrid } from "@/components/ui/BingoGrid";
 import { WordStrip } from "@/components/ui/WordStrip";
 import { PlayersPanel } from "@/components/ui/PlayersPanel";
@@ -8,6 +9,9 @@ import { CallControls } from "@/components/ui/CallControls";
 import type { SeatPlayer } from "@/components/ui/PlayerCard";
 import { SEAT_SYMBOLS } from "@/lib/levels";
 import type { useBingoGame } from "@/lib/hooks/useBingoGame";
+import { useGridCursor } from "@/lib/hooks/useGridCursor";
+import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
+import { focusBoardCell } from "@/lib/focusBoard";
 
 export function PlayScreen({
   code,
@@ -22,6 +26,8 @@ export function PlayScreen({
     letters,
     cells,
     lineStrokes,
+    board,
+    markedIndices,
     players,
     playerId,
     isMyTurn,
@@ -32,12 +38,22 @@ export function PlayScreen({
     callNumber,
   } = game;
 
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
+  const cursor = useGridCursor(size, board, markedIndices);
+  const [playersOpen, setPlayersOpen] = useState(false);
+  const [calledOpen, setCalledOpen] = useState(false);
+
   const total = size * size;
   const mySymbol = SEAT_SYMBOLS[players.find((p) => p.id === playerId)?.seat ?? 0];
   const turnSymbol = currentPlayer ? SEAT_SYMBOLS[currentPlayer.seat] : "•";
-  const turnLabel = isMyTurn
-    ? `${mySymbol} Your turn — call a number`
-    : `${turnSymbol} ${currentPlayer?.name ?? "…"}’s turn`;
+  const turnLabel = (
+    <>
+      <span aria-hidden="true">{isMyTurn ? mySymbol : turnSymbol} </span>
+      {isMyTurn
+        ? "Your turn — call a number"
+        : `${currentPlayer?.name ?? "…"}’s turn`}
+    </>
+  );
 
   const seatList: SeatPlayer[] = players.map((p) => ({
     symbol: SEAT_SYMBOLS[p.seat],
@@ -57,8 +73,33 @@ export function PlayScreen({
     </>
   );
 
+  const gridProps = {
+    size,
+    cells,
+    lineStrokes,
+    label: `Your board, ${size} by ${size}. Use W A S D or arrow keys to move.`,
+    interactive: true,
+    cursorIndex: cursor.cursorIndex,
+    onCursorMove: cursor.onCursorMove,
+    cellLabel: cursor.cellLabel,
+  };
+
   return (
     <div className="flex flex-col h-dvh overflow-hidden">
+      <h1 ref={headingRef} tabIndex={-1} className="sr-only">
+        Game on — room {code}
+      </h1>
+      <a
+        href="#board-desktop"
+        className="skip-link"
+        onClick={(e) => {
+          e.preventDefault();
+          focusBoardCell();
+        }}
+      >
+        Skip to your board
+      </a>
+
       {/* ============ Desktop (1d / 1e-in-light) ============ */}
       <div className="hidden xl:flex flex-col flex-1 min-h-0">
         <header className="flex items-stretch border-b-3 border-ink shrink-0">
@@ -86,11 +127,9 @@ export function PlayScreen({
               size="clamp(36px, 7vh, 72px)"
             />
             <BingoGrid
-              size={size}
-              cells={cells}
+              {...gridProps}
+              id="board-desktop"
               cellSize={`min(88px, calc((100dvh - ${isMyTurn ? 380 : 280}px) / ${size}))`}
-              lineStrokes={lineStrokes}
-              label={`Your board, ${size} by ${size}`}
             />
             <div className="w-full max-w-[600px] bg-surface border-3 border-ink rounded shadow-hard px-4 py-2 text-lg font-bold">
               {statusText}
@@ -120,11 +159,8 @@ export function PlayScreen({
         )}
         <div className="flex justify-center py-1">
           <BingoGrid
-            size={size}
-            cells={cells}
+            {...gridProps}
             cellSize={`min(64px, calc((100dvh - ${isMyTurn ? 400 : 340}px) / ${size}), calc((100vw - 40px) / ${size}))`}
-            lineStrokes={lineStrokes}
-            label={`Your board, ${size} by ${size}`}
           />
         </div>
         <div className="mx-4 my-2 bg-surface border-3 border-ink rounded px-3.5 py-2 text-base font-bold">
@@ -135,20 +171,39 @@ export function PlayScreen({
             <CallControls max={total} onCall={callNumber} compact />
           </div>
         )}
-        <div className="mt-auto shrink-0">
-          <div className="flex justify-between items-center border-t-3 border-ink px-4 py-2.5 text-base font-extrabold">
-            <span>
+        <div className="mt-auto shrink-0 min-h-0 overflow-y-auto">
+          <button
+            type="button"
+            aria-expanded={playersOpen}
+            aria-label={`Players — ${seatList
+              .map((p) => `${p.name}, ${p.letters} letters`)
+              .join("; ")}`}
+            onClick={() => setPlayersOpen((v) => !v)}
+            className="w-full flex justify-between items-center border-t-3 border-ink px-4 py-2.5 text-base font-extrabold bg-transparent cursor-pointer"
+          >
+            <span aria-hidden="true">
               Players —{" "}
               {seatList.map((p) => `${p.symbol}${p.letters}`).join(" ")}
             </span>
-            <span className="text-ink-soft">▸ expand</span>
-          </div>
-          <div className="flex justify-between items-center border-t-3 border-ink px-4 py-2.5 text-base font-extrabold">
+            <span className="text-ink-soft" aria-hidden="true">
+              {playersOpen ? "▾ collapse" : "▸ expand"}
+            </span>
+          </button>
+          {playersOpen && <PlayersPanel players={seatList} totalLetters={size} />}
+          <button
+            type="button"
+            aria-expanded={calledOpen}
+            onClick={() => setCalledOpen((v) => !v)}
+            className="w-full flex justify-between items-center border-t-3 border-ink px-4 py-2.5 text-base font-extrabold bg-transparent cursor-pointer"
+          >
             <span>
               Called — {callHistory.length} of {total}
             </span>
-            <span className="text-ink-soft">▸ expand</span>
-          </div>
+            <span className="text-ink-soft" aria-hidden="true">
+              {calledOpen ? "▾ collapse" : "▸ expand"}
+            </span>
+          </button>
+          {calledOpen && <CalledList calls={callHistory} total={total} />}
         </div>
       </div>
     </div>
