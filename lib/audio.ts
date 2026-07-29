@@ -91,6 +91,35 @@ export function playSound(name: GameSound, volume = 0.5) {
   }
 }
 
+let earconCtx: AudioContext | null = null;
+
+/**
+ * Push-to-talk earcon: a short oscillator blip, rising for mic open and
+ * falling for mic close. Synthesized (no wav asset) and deliberately quiet —
+ * a spoken "Mic on" would be captured by the mic it announces.
+ */
+export function playMicEarcon(open: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    earconCtx ??= new AudioContext();
+    const ctx = earconCtx;
+    if (ctx.state === "suspended") void ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(open ? 440 : 660, now);
+    osc.frequency.linearRampToValueAtTime(open ? 660 : 440, now + 0.08);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  } catch {
+    // Never let audio break voice state handling.
+  }
+}
+
 const lettersOf = (snap: RoomSnapshot, playerId: string) =>
   snap.players.find((p) => p.id === playerId)?.letters ?? 0;
 

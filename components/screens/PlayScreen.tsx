@@ -11,6 +11,7 @@ import { SEAT_SYMBOLS } from "@/lib/levels";
 import type { useBingoGame } from "@/lib/hooks/useBingoGame";
 import { useGridCursor } from "@/lib/hooks/useGridCursor";
 import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
+import { useAudioRoom } from "@/lib/hooks/useAudioRoom";
 import { focusBoardCell } from "@/lib/focusBoard";
 
 export function PlayScreen({
@@ -55,11 +56,14 @@ export function PlayScreen({
     </>
   );
 
+  const voice = useAudioRoom();
+  const voiceById = new Map(voice.participants.map((p) => [p.id, p]));
   const seatList: SeatPlayer[] = players.map((p) => ({
     symbol: SEAT_SYMBOLS[p.seat],
     name: p.id === playerId ? "You" : p.name,
     letters: p.letters,
-    micOn: true,
+    micOn: voiceById.get(p.id)?.micOn ?? false,
+    speaking: voiceById.get(p.id)?.speaking,
     connected: p.connected,
   }));
 

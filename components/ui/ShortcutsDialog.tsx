@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "./Button";
 
 const SHORTCUTS: { keys: string; action: string }[] = [
+  { keys: "Space (hold)", action: "Talk to other players — push-to-talk" },
   { keys: "Tab", action: "Move between controls" },
   { keys: "W A S D / arrows", action: "Move around your board" },
   { keys: "Home / End", action: "Jump to the start or end of a board row" },

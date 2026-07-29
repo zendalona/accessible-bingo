@@ -9,6 +9,7 @@ import type {
   SocketData,
 } from "./types";
 import { evaluate } from "./bingoGame";
+import { LiveKitTokenService, loadLiveKitConfig } from "./livekit/tokenService";
 import { RoomManager, type RemovalOutcome } from "./roomManager";
 import {
   ValidationError,
@@ -62,6 +63,15 @@ function publicSnapshot(room: Room): RoomSnapshot {
 
 export function registerSocketHandlers(io: IO) {
   const manager = new RoomManager();
+  // Read lazily here — registerSocketHandlers runs after app.prepare(), by
+  // which point Next's loadEnvConfig has populated process.env.
+  const lkConfig = loadLiveKitConfig();
+  const audioTokens = lkConfig ? new LiveKitTokenService(lkConfig) : null;
+  if (!audioTokens) {
+    console.warn(
+      "[livekit] LIVEKIT_API_KEY/LIVEKIT_API_SECRET not set — voice chat disabled.",
+    );
+  }
   // Latest socket per player UUID — used for personalized (board-carrying) emits.
   const socketsByPlayer = new Map<string, string>();
 
@@ -206,6 +216,32 @@ export function registerSocketHandlers(io: IO) {
         await socket.leave(channel(code));
         broadcastRemoval(code, outcome);
       });
+    });
+
+    // Ack-style like join_room (not `guarded` — failures must flow through
+    // the ack, not the error event, so the caller can react in place).
+    socket.on("request_audio_token", async (ack) => {
+      try {
+        const code = socket.data.roomCode;
+        if (!code) throw new ValidationError("no_room", "Join a room first.");
+        if (!audioTokens || !lkConfig) {
+          throw new ValidationError(
+            "voice_unavailable",
+            "Voice chat is not configured on this server.",
+          );
+        }
+        const token = await audioTokens.createToken({
+          identity: playerId,
+          name: socket.data.name,
+          roomCode: code,
+        });
+        ack?.({
+          ok: true,
+          data: { token, identity: playerId, ttlSeconds: lkConfig.tokenTtlSeconds },
+        });
+      } catch (e) {
+        ack?.({ ok: false, error: toGameError(e) });
+      }
     });
 
     socket.on("disconnect", async () => {

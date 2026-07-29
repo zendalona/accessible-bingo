@@ -83,6 +83,13 @@ export type Ack<T> =
   | { ok: true; data: T }
   | { ok: false; error: GameError };
 
+// Grant for joining the LiveKit voice room that mirrors the game room.
+export interface AudioTokenGrant {
+  token: string; // LiveKit JWT
+  identity: string; // = playerId, so the client can sanity-check
+  ttlSeconds: number;
+}
+
 export interface ClientToServerEvents {
   create_room: (
     payload: { name: string; size: number },
@@ -99,6 +106,9 @@ export interface ClientToServerEvents {
   call_number: (payload: { number: number }) => void;
   rematch: (payload: { size?: number }) => void;
   leave_room: () => void;
+  // No payload: room comes from socket.data.roomCode, identity from the
+  // authenticated socket — nothing client-supplied to trust.
+  request_audio_token: (ack: (res: Ack<AudioTokenGrant>) => void) => void;
 }
 
 export interface ServerToClientEvents {
