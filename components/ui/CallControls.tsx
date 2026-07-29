@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./Button";
 
 // Number entry + inline confirm strip (screens 1d desktop / 1f mobile).
@@ -17,15 +17,28 @@ export function CallControls({
 }) {
   const [value, setValue] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
 
   const parsed = Number.parseInt(value, 10);
   const valid = Number.isInteger(parsed) && parsed >= 1 && parsed <= max;
+
+  // Enter → confirm strip → Enter again fires; Cancel is one Tab away.
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+  }, [confirming]);
 
   const fire = () => {
     if (!valid) return;
     onCall(parsed);
     setValue("");
     setConfirming(false);
+    inputRef.current?.focus();
+  };
+
+  const cancel = () => {
+    setConfirming(false);
+    inputRef.current?.focus();
   };
 
   if (compact) {
@@ -33,6 +46,8 @@ export function CallControls({
       <div className="flex gap-2.5">
         <input
           aria-label="Number to call"
+          data-call-input
+          ref={inputRef}
           inputMode="numeric"
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -65,6 +80,8 @@ export function CallControls({
       <div className="flex gap-3 items-stretch">
         <input
           aria-label="Number to call"
+          data-call-input
+          ref={inputRef}
           inputMode="numeric"
           value={value}
           onChange={(e) => {
@@ -95,13 +112,13 @@ export function CallControls({
       {confirming && valid && (
         <div className="flex items-center gap-4 border-5 border-accent rounded bg-surface px-4 py-2">
           <span className="text-lg font-extrabold">Call {parsed}?</span>
-          <Button className="h-10 px-5 text-base" onClick={fire}>
+          <Button ref={confirmRef} className="h-10 px-5 text-base" onClick={fire}>
             Confirm
           </Button>
           <Button
             variant="secondary"
             className="h-10 px-4 text-base"
-            onClick={() => setConfirming(false)}
+            onClick={cancel}
           >
             Cancel
           </Button>

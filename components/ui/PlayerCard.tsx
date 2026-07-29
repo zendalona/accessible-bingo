@@ -64,7 +64,8 @@ export function LobbyPlayerCard({
         <div className={readyClass}>{readyRow}</div>
       )}
       <div className="text-base font-bold">
-        {player.micOn ? "🎙 Mic on" : "⊘ Mic off"}
+        <span aria-hidden="true">{player.micOn ? "🎙 " : "⊘ "}</span>
+        {player.micOn ? "Mic on" : "Mic off"}
       </div>
     </div>
   );
@@ -99,11 +100,17 @@ export function PlayPlayerCard({
           {player.letters}/{totalLetters} letters
         </span>
         {player.connected === false ? (
-          <span className="text-danger">⊘ away</span>
+          <span className="text-danger">
+            <span aria-hidden="true">⊘ </span>away
+          </span>
         ) : player.micOn ? (
-          <span>🎙 mic on</span>
+          <span>
+            <span aria-hidden="true">🎙 </span>mic on
+          </span>
         ) : (
-          <span className="text-danger">⊘ muted</span>
+          <span className="text-danger">
+            <span aria-hidden="true">⊘ </span>muted
+          </span>
         )}
       </div>
     </div>

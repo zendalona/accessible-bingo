@@ -1,49 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
-import type { LineDescriptor } from "@/server/types";
-import { evaluate, generateBoard, type NearLine } from "@/server/bingoGame";
+import { evaluate, generateBoard } from "@/server/bingoGame";
 import type { GridCell, LineStroke } from "@/components/ui/BingoGrid";
 import { SEAT_SYMBOLS, wordForSize } from "@/lib/levels";
 import { playSound } from "@/lib/audio";
+import { announce } from "@/lib/announcer";
+import { hintFromNearest } from "@/lib/announceText";
 import { getOrCreatePlayerId } from "@/lib/player";
 import { useGameStore } from "@/lib/gameStore";
 import { useBingoSocket } from "./useBingoSocket";
 
-function lineLabel(line: LineDescriptor): string {
-  switch (line.type) {
-    case "row":
-      return `Row ${line.index + 1}`;
-    case "col":
-      return `Column ${line.index + 1}`;
-    case "diag":
-      return "The diagonal";
-    case "anti":
-      return "The other diagonal";
-  }
-}
-
-function hintFromNearest(nearest: NearLine[]): string {
-  const best = nearest[0];
-  if (!best) return "";
-  const numbers =
-    best.missing.length <= 3
-      ? best.missing.join(" and ")
-      : `${best.missing.length} more numbers`;
-  return `${lineLabel(best.line)} needs ${numbers}.`;
-}
-
-/** "rows 1·4, cols 2·5, diagonal ↘" — the game-over breakdown format. */
-export function formatLines(lines: LineDescriptor[]): string {
-  const rows = lines.filter((l) => l.type === "row").map((l) => l.index + 1);
-  const cols = lines.filter((l) => l.type === "col").map((l) => l.index + 1);
-  const parts: string[] = [];
-  if (rows.length) parts.push(`${rows.length === 1 ? "row" : "rows"} ${rows.join("·")}`);
-  if (cols.length) parts.push(`${cols.length === 1 ? "col" : "cols"} ${cols.join("·")}`);
-  if (lines.some((l) => l.type === "diag")) parts.push("diagonal ↘");
-  if (lines.some((l) => l.type === "anti")) parts.push("diagonal ↗");
-  return parts.join(", ") || "no lines";
-}
+const EMPTY_MARKS: ReadonlySet<number> = new Set();
 
 /**
  * Everything the game screens render, derived from server state.
@@ -99,6 +67,7 @@ export function useBingoGame() {
   const regenerateBoard = useCallback(() => {
     useGameStore.getState().setDraftBoard(generateBoard(size));
     playSound("board-shuffled");
+    announce("Board shuffled.", "polite");
   }, [size]);
 
   useEffect(() => {
@@ -146,6 +115,7 @@ export function useBingoGame() {
     board,
     cells,
     lineStrokes,
+    markedIndices: evaluation?.markedIndices ?? EMPTY_MARKS,
     letters: evaluation?.letters ?? 0,
     completeCount: evaluation?.completedLines.length ?? 0,
     lineHint: evaluation ? hintFromNearest(evaluation.nearest) : "",

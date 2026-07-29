@@ -7,6 +7,10 @@ import { LobbyScreen } from "@/components/screens/LobbyScreen";
 import { SetupScreen } from "@/components/screens/SetupScreen";
 import { PlayScreen } from "@/components/screens/PlayScreen";
 import { GameOverScreen } from "@/components/screens/GameOverScreen";
+import { Announcer } from "@/components/ui/Announcer";
+import { SpeechToggle } from "@/components/ui/SpeechToggle";
+import { ShortcutsDialog } from "@/components/ui/ShortcutsDialog";
+import { useGameShortcuts } from "@/lib/hooks/useGameShortcuts";
 import { useGameRoom } from "@/lib/hooks/useGameRoom";
 import { useBingoGame } from "@/lib/hooks/useBingoGame";
 import { displayCode } from "@/lib/levels";
@@ -34,6 +38,13 @@ export function RoomView({ code }: { code: string }) {
 
   const room = useGameRoom(named ? canonical : undefined);
   const game = useBingoGame();
+
+  const [helpOpen, setHelpOpen] = useState(false);
+  useGameShortcuts({
+    isMyTurn: game.isMyTurn,
+    helpOpen,
+    onOpenHelp: () => setHelpOpen(true),
+  });
 
   // Server errors surface in an alert banner, then clear.
   useEffect(() => {
@@ -84,7 +95,12 @@ export function RoomView({ code }: { code: string }) {
 
   return (
     <>
+      {/* Live regions must exist before the first announcement and survive
+          phase changes — keep the Announcer outside the screen switch. */}
+      <Announcer />
       {screen}
+      <SpeechToggle />
+      <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       {room.lastError && (
         <div
           role="alert"

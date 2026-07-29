@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/Button";
 import { WordStrip } from "@/components/ui/WordStrip";
 import { MAX_SIZE } from "@/server/bingoGame";
 import { SEAT_SYMBOLS, wordForSize } from "@/lib/levels";
-import { formatLines, type useBingoGame } from "@/lib/hooks/useBingoGame";
+import { formatLines, speakLines } from "@/lib/announceText";
+import type { useBingoGame } from "@/lib/hooks/useBingoGame";
 import type { useGameRoom } from "@/lib/hooks/useGameRoom";
+import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
 
 export function GameOverScreen({
   code,
@@ -18,12 +20,13 @@ export function GameOverScreen({
 }) {
   const { size, word, winner, results, players, playerId } = game;
   const { isHost, rematch } = room;
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
 
   const winnerSymbol = winner ? SEAT_SYMBOLS[winner.seat] : "";
-  const title = winner
+  const titleText = winner
     ? winner.id === playerId
-      ? `${winnerSymbol} You win`
-      : `${winnerSymbol} ${winner.name} wins`
+      ? "You win"
+      : `${winner.name} wins`
     : "Game over";
 
   // Full breakdown arrives with winner_declared; fall back to letter counts.
@@ -53,8 +56,13 @@ export function GameOverScreen({
         </span>
       </header>
       <main className="w-full max-w-[880px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)] items-center">
-        <h1 className="font-extrabold m-0 text-[clamp(26px,5vh,36px)]">
-          {title}
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-extrabold m-0 text-[clamp(26px,5vh,36px)] outline-none"
+        >
+          {winnerSymbol && <span aria-hidden="true">{winnerSymbol} </span>}
+          {titleText}
         </h1>
         <WordStrip
           word={word}
@@ -70,11 +78,14 @@ export function GameOverScreen({
               className="flex justify-between items-center border-3 border-ink rounded bg-surface px-5 py-2.5 text-base font-bold gap-4 flex-wrap"
             >
               <span>
-                {SEAT_SYMBOLS[row.seat]}{" "}
+                <span aria-hidden="true">{SEAT_SYMBOLS[row.seat]} </span>
                 {row.playerId === playerId ? "You" : row.name} — {row.letters}{" "}
                 of {size}
               </span>
-              <span className="text-ink-soft font-mono">
+              <span
+                className="text-ink-soft font-mono"
+                aria-label={speakLines(row.lines)}
+              >
                 {formatLines(row.lines)}
               </span>
             </div>
@@ -83,8 +94,9 @@ export function GameOverScreen({
         <div className="flex gap-5 flex-wrap justify-center items-center">
           <Button
             className="h-[clamp(48px,8vh,64px)] px-10 text-xl"
-            disabled={!isHost}
-            onClick={() => rematch()}
+            softDisabled={!isHost}
+            aria-label={isHost ? undefined : "Rematch. Only the host can start it."}
+            onClick={() => isHost && rematch()}
           >
             Rematch
           </Button>
@@ -92,8 +104,13 @@ export function GameOverScreen({
             <Button
               variant="secondary"
               className="h-[clamp(48px,8vh,64px)] px-10 text-xl"
-              disabled={!isHost}
-              onClick={() => rematch(nextSize)}
+              softDisabled={!isHost}
+              aria-label={
+                isHost
+                  ? undefined
+                  : `Next level, ${nextSize} by ${nextSize}, word ${wordForSize(nextSize)}. Only the host can start it.`
+              }
+              onClick={() => isHost && rematch(nextSize)}
             >
               Next level — {nextSize}×{nextSize} · {wordForSize(nextSize)}
             </Button>

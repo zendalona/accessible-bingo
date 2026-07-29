@@ -5,6 +5,8 @@ import type {
   RoomSnapshot,
 } from "@/server/types";
 import { handleSnapshotAudio } from "@/lib/audio";
+import { announce, handleSnapshotSpeech } from "@/lib/announcer";
+import { speakLines } from "@/lib/announceText";
 import { getOrCreatePlayerId } from "@/lib/player";
 
 // All room/game state lives here, written only by socket listeners and acks.
@@ -41,9 +43,16 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
 
   applySnapshot: (snap) => {
     const prev = get().snapshot;
-    // Earcons are derived from the server-state diff, so audio always
-    // reflects confirmed game state.
-    handleSnapshotAudio(prev, snap, getOrCreatePlayerId());
+    // Earcons and speech are derived from the server-state diff, so what you
+    // hear always reflects confirmed game state.
+    const playerId = getOrCreatePlayerId();
+    handleSnapshotAudio(prev, snap, playerId);
+    handleSnapshotSpeech(
+      prev,
+      snap,
+      playerId,
+      snap.yourBoard ?? get().yourBoard ?? get().draftBoard,
+    );
     // A fresh setup phase (game start / rematch) invalidates old boards & results.
     const freshSetup = snap.status === "setup" && prev?.status !== "setup";
     set({
@@ -55,7 +64,17 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     });
   },
   setDraftBoard: (board) => set({ draftBoard: board }),
-  setResults: (results) => set({ results }),
+  setResults: (results) => {
+    // The finished snapshot already announced win/lose assertively; follow up
+    // with the winner's line breakdown once the full results arrive.
+    const winnerId = get().snapshot?.winnerId;
+    const winner = results.find((r) => r.playerId === winnerId);
+    if (winner) {
+      const who = winnerId === getOrCreatePlayerId() ? "You" : winner.name;
+      announce(`${who} won with ${speakLines(winner.lines)}.`, "polite");
+    }
+    set({ results });
+  },
   setError: (error) => set({ lastError: error }),
   clearError: () => set({ lastError: null }),
   setJoinError: (error) => set({ joinError: error }),
