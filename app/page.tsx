@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { ShortcutsDialog } from "@/components/ui/ShortcutsDialog";
 import { Announcer } from "@/components/ui/Announcer";
 import { announce } from "@/lib/announcer";
 import { useGameRoom } from "@/lib/hooks/useGameRoom";
+import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
 import { getPlayerName, setPlayerName } from "@/lib/player";
 import { DEFAULT_SIZE } from "@/lib/levels";
 
@@ -31,6 +33,8 @@ export default function Home() {
   const [helpOpen, setHelpOpen] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  // Returning here after leaving a room should land focus somewhere real.
+  const headingRef = useFocusOnMount<HTMLHeadingElement>();
   const normalized = normalizeCode(code);
   const named = name.trim().length > 0;
 
@@ -84,7 +88,11 @@ export default function Home() {
         <span className="font-extrabold text-xl tracking-[0.04em]">BINGO</span>
       </header>
       <main className="w-full max-w-[560px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
-        <h1 className="font-extrabold m-0 text-center tracking-tight text-[clamp(26px,5vh,40px)]">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-extrabold m-0 text-center tracking-tight text-[clamp(26px,5vh,40px)] outline-none"
+        >
           Play bingo together
         </h1>
         <p className="text-base text-ink-soft text-center m-0">
@@ -162,9 +170,9 @@ export default function Home() {
           </div>
         </div>
         <div className="flex justify-center gap-8 pt-[clamp(8px,2vh,16px)] border-t-3 border-ink">
-          <a href="#" className="text-base">
+          <Link href="/how-to-play" className="text-base">
             How to play
-          </a>
+          </Link>
           <button
             type="button"
             onClick={() => setHelpOpen(true)}

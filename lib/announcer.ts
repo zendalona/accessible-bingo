@@ -2,7 +2,13 @@ import { MAX_PLAYERS, type RoomSnapshot } from "@/server/types";
 import { evaluate, positionOf, WORD_BY_SIZE } from "@/server/bingoGame";
 import { displayCode, levelForSize } from "@/lib/levels";
 import { hintFromNearest } from "@/lib/announceText";
-import { getSpeechEnabled, setSpeechEnabled } from "@/lib/settings";
+import {
+  getMicMode,
+  getSpeechEnabled,
+  setMicMode,
+  setSpeechEnabled,
+  type MicMode,
+} from "@/lib/settings";
 
 // Spoken announcements for game events, mirroring lib/audio.ts: derived from
 // server snapshot diffs, never from optimistic local state. Each announcement
@@ -110,6 +116,23 @@ export function toggleSpeech(): boolean {
   return next;
 }
 
+/**
+ * Flip between push-to-talk and always-on mic (M key and the toggle button).
+ * Both directions name the mode that is now active, so you never have to
+ * remember which state the toggle was in.
+ */
+export function toggleMicMode(): MicMode {
+  const next: MicMode = getMicMode() === "always" ? "ptt" : "always";
+  setMicMode(next);
+  announce(
+    next === "always"
+      ? "Always Talk enabled."
+      : "Always Talk disabled. Push-to-Talk enabled.",
+    "polite",
+  );
+  return next;
+}
+
 let speechWarmed = false;
 
 /**
@@ -165,6 +188,19 @@ export function handleSnapshotSpeech(
     return;
   }
 
+  // Now that players can exit a room mid-game, departures have to be reported
+  // in every phase — not just the lobby, which does its own richer join/leave
+  // reporting below. Prefixed to whatever else this transition says.
+  const departureNote =
+    next.status === "lobby"
+      ? ""
+      : prev.players
+          .filter((p) => !next.players.some((q) => q.id === p.id))
+          .map((p) => `${p.name} left the room.`)
+          .join(" ");
+  const withDeparture = (text: string) =>
+    departureNote ? `${departureNote} ${text}` : text;
+
   // Entering setup covers both game start and rematch.
   if (next.status === "setup" && prev.status !== "setup") {
     const word = WORD_BY_SIZE[next.size] ?? "BINGO";
@@ -176,13 +212,16 @@ export function handleSnapshotSpeech(
   }
 
   if (next.status === "finished" && prev.status !== "finished") {
+    // A departure can BE the reason the game ended (walkover), so it leads.
     if (next.winnerId === playerId) {
       const word = WORD_BY_SIZE[next.size] ?? "BINGO";
-      announce(`${word}! You win!`, "assertive");
+      announce(withDeparture(`${word}! You win!`), "assertive");
     } else {
       const winnerName = next.winnerId ? nameOf(next, next.winnerId) : "Someone";
       announce(
-        `${winnerName} wins. You had ${lettersOf(next, playerId)} of ${next.size} letters.`,
+        withDeparture(
+          `${winnerName} wins. You had ${lettersOf(next, playerId)} of ${next.size} letters.`,
+        ),
         "assertive",
       );
     }
@@ -221,26 +260,34 @@ export function handleSnapshotSpeech(
   if (next.status === "setup") {
     const prevMe = prev.players.find((p) => p.id === playerId);
     if (me?.ready && prevMe && !prevMe.ready) {
-      // SetupScreen's role="status" already tells screen readers.
-      announce("Board submitted. Waiting for the others.", "polite", {
-        channel: "tts-only",
-      });
+      // SetupScreen's role="status" already tells screen readers — but a
+      // departure has no other channel, so it goes to the live region too.
+      announce(
+        withDeparture("Board submitted. Waiting for the others."),
+        "polite",
+        departureNote ? undefined : { channel: "tts-only" },
+      );
       return;
     }
     for (const p of next.players) {
       if (p.id === playerId) continue;
       const before = prev.players.find((q) => q.id === p.id);
       if (before && p.ready && !before.ready) {
-        announce(`${p.name} is ready.`, "polite");
+        announce(withDeparture(`${p.name} is ready.`), "polite");
         return;
       }
     }
+    if (departureNote) announce(departureNote, "polite");
     return;
   }
 
   if (next.status === "playing") {
     const parts: string[] = [];
     let assertive = false;
+    if (departureNote) {
+      parts.push(departureNote);
+      assertive = true; // it may have just changed whose turn it is
+    }
 
     const called = next.calledNumbers.length > prev.calledNumbers.length;
     if (called) {
@@ -248,7 +295,7 @@ export function handleSnapshotSpeech(
       if (lastCall) {
         assertive = true;
         if (lastCall.playerId === playerId) {
-          parts.push(`You called ${lastCall.number}.`);
+          parts.push(`Number ${lastCall.number} called and marked.`);
         } else {
           const caller = nameOf(next, lastCall.playerId);
           const idx = board ? board.indexOf(lastCall.number) : -1;

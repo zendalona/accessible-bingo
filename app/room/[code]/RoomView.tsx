@@ -8,13 +8,17 @@ import { SetupScreen } from "@/components/screens/SetupScreen";
 import { PlayScreen } from "@/components/screens/PlayScreen";
 import { GameOverScreen } from "@/components/screens/GameOverScreen";
 import { Announcer } from "@/components/ui/Announcer";
-import { SpeechToggle } from "@/components/ui/SpeechToggle";
+import { RoomControls } from "@/components/ui/RoomControls";
 import { ShortcutsDialog } from "@/components/ui/ShortcutsDialog";
 import { useGameShortcuts } from "@/lib/hooks/useGameShortcuts";
 import { useGameRoom } from "@/lib/hooks/useGameRoom";
 import { useBingoGame } from "@/lib/hooks/useBingoGame";
 import { useAudioRoom } from "@/lib/hooks/useAudioRoom";
 import { usePushToTalk } from "@/lib/hooks/usePushToTalk";
+import { setMicOpen } from "@/lib/livekit/audioRoom";
+import { announce } from "@/lib/announcer";
+import { useMicMode } from "@/lib/settings";
+import { voiceStatusText } from "@/lib/voiceStatus";
 import { displayCode } from "@/lib/levels";
 import { getPlayerName } from "@/lib/player";
 
@@ -44,18 +48,34 @@ export function RoomView({ code }: { code: string }) {
   const [helpOpen, setHelpOpen] = useState(false);
 
   // Voice joins once the game room join succeeded; leaving/unmounting
-  // disconnects. Push-to-talk only transmits while voice is actually up
-  // and the help dialog is closed.
+  // disconnects. Push-to-talk only transmits while voice is actually up,
+  // the help dialog is closed, and push-to-talk is the selected mic mode.
   const voice = useAudioRoom(room.snapshot ? canonical : undefined);
+  const micMode = useMicMode();
+  const voiceUp = voice.state === "connected" || voice.state === "mic_denied";
   usePushToTalk({
-    enabled: (voice.state === "connected" || voice.state === "mic_denied") && !helpOpen,
+    enabled: voiceUp && !helpOpen && micMode === "ptt",
   });
 
-  useGameShortcuts({
-    isMyTurn: game.isMyTurn,
-    helpOpen,
-    onOpenHelp: () => setHelpOpen(true),
-  });
+  // Always Talk holds the mic open for as long as the mode is selected.
+  // Switching back to push-to-talk (or losing voice) closes it; usePushToTalk
+  // also force-closes on its own teardown, so neither path can stick open.
+  useEffect(() => {
+    if (micMode === "always" && voice.state === "connected") {
+      void setMicOpen(true);
+      return () => {
+        void setMicOpen(false);
+      };
+    }
+  }, [micMode, voice.state]);
+
+  useGameShortcuts({ onOpenHelp: () => setHelpOpen(true) });
+
+  const exitRoom = () => {
+    room.leaveRoom();
+    announce("You left the room.", "polite");
+    router.push("/");
+  };
 
   // Server errors surface in an alert banner, then clear.
   useEffect(() => {
@@ -110,7 +130,11 @@ export function RoomView({ code }: { code: string }) {
           phase changes — keep the Announcer outside the screen switch. */}
       <Announcer />
       {screen}
-      <SpeechToggle />
+      <RoomControls
+        status={room.status}
+        voiceStatus={voiceStatusText(voice, micMode).title}
+        onExit={exitRoom}
+      />
       <ShortcutsDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       {room.lastError && (
         <div

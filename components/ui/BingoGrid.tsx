@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type CSSProperties, type ReactNode } from "react";
+import { isActivateKey, nextIndex } from "@/lib/gridNav";
 
 export interface GridCell {
   value?: ReactNode;
@@ -21,25 +22,15 @@ interface BingoGridProps {
   lineStrokes?: LineStroke[];
   label?: string;
   id?: string;
-  /** Keyboard-navigable read-only grid: WASD/arrows move a cursor cell. */
+  /** Keyboard-navigable read-only grid: arrow keys move a cursor cell. */
   interactive?: boolean;
   cursorIndex?: number;
   onCursorMove?: (idx: number) => void;
-  /** Spoken/screen-reader label per cell, e.g. "Row 2, column 3, number 14". */
+  /** Spoken/screen-reader label per cell, e.g. "Number 14. Row 2. Column 3." */
   cellLabel?: (idx: number) => string;
+  /** Enter or double-click on a cell — the only way to call a number. */
+  onActivate?: (idx: number) => void;
 }
-
-// WASD mirrors arrows so the board is playable one-handed by ear.
-const KEY_DELTAS: Record<string, { dr: number; dc: number }> = {
-  arrowup: { dr: -1, dc: 0 },
-  w: { dr: -1, dc: 0 },
-  arrowdown: { dr: 1, dc: 0 },
-  s: { dr: 1, dc: 0 },
-  arrowleft: { dr: 0, dc: -1 },
-  a: { dr: 0, dc: -1 },
-  arrowright: { dr: 0, dc: 1 },
-  d: { dr: 0, dc: 1 },
-};
 
 // A held key repeats far faster than a cell can be spoken, so auto-repeat is
 // paced to roughly one cell per announcement. Deliberate presses are never
@@ -57,6 +48,7 @@ export function BingoGrid({
   cursorIndex = 0,
   onCursorMove,
   cellLabel,
+  onActivate,
 }: BingoGridProps) {
   const cellRefs = useRef<(HTMLDivElement | null)[]>([]);
   const lastRepeatAt = useRef(0);
@@ -68,28 +60,23 @@ export function BingoGrid({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!interactive || e.metaKey || e.ctrlKey || e.altKey) return;
-    const key = e.key.toLowerCase();
-    const row = Math.floor(cursorIndex / size);
-    const col = cursorIndex % size;
-    let next: number | null = null;
-    const delta = KEY_DELTAS[key];
-    if (delta) {
-      // Clamp at the edges — no wrapping, so "am I at the border?" stays clear.
-      const r = Math.min(size - 1, Math.max(0, row + delta.dr));
-      const c = Math.min(size - 1, Math.max(0, col + delta.dc));
-      next = r * size + c;
-    } else if (key === "home") {
-      next = row * size;
-    } else if (key === "end") {
-      next = row * size + size - 1;
-    } else {
+
+    // Enter is the one key the grid still has to swallow: without this the
+    // global shortcut handler and any ancestor form would also see it.
+    if (isActivateKey(e.key)) {
+      e.preventDefault();
+      onActivate?.(cursorIndex);
       return;
     }
+
+    const next = nextIndex(cursorIndex, e.key, size);
+    if (next === null) return;
     e.preventDefault();
     if (e.repeat) {
-      const now = Date.now();
-      if (now - lastRepeatAt.current < REPEAT_INTERVAL_MS) return;
-      lastRepeatAt.current = now;
+      // The event's own timestamp is the right clock for pacing repeats, and
+      // avoids reading the wall clock during a render-phase function.
+      if (e.timeStamp - lastRepeatAt.current < REPEAT_INTERVAL_MS) return;
+      lastRepeatAt.current = e.timeStamp;
     } else {
       lastRepeatAt.current = 0;
     }
@@ -140,6 +127,14 @@ export function BingoGrid({
                     cellRefs.current[i] = el;
                   }}
                   onClick={interactive ? () => moveCursor(i) : undefined}
+                  onDoubleClick={
+                    interactive
+                      ? () => {
+                          moveCursor(i);
+                          onActivate?.(i);
+                        }
+                      : undefined
+                  }
                   className={`flex items-center justify-center font-mono font-bold outline-none ${state}`}
                   style={{
                     width: "var(--cell)",
