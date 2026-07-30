@@ -166,7 +166,7 @@ export function BingoGrid({
           <div
             key={i}
             aria-hidden="true"
-            className="absolute bg-accent z-[3] left-1/2 top-1/2"
+            className="absolute bg-accent z-3 left-1/2 top-1/2"
             style={{
               width: `calc(var(--cell) * ${size} * 1.38)`,
               height: 6,
@@ -177,7 +177,7 @@ export function BingoGrid({
           <div
             key={i}
             aria-hidden="true"
-            className="absolute bg-accent z-[3]"
+            className="absolute bg-accent z-3"
             style={{
               left: "calc(var(--cell) * 0.083)",
               right: "calc(var(--cell) * 0.083)",
@@ -189,7 +189,7 @@ export function BingoGrid({
           <div
             key={i}
             aria-hidden="true"
-            className="absolute bg-accent z-[3]"
+            className="absolute bg-accent z-3"
             style={{
               top: "calc(var(--cell) * 0.083)",
               bottom: "calc(var(--cell) * 0.083)",

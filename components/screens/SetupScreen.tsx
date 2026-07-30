@@ -41,7 +41,7 @@ export function SetupScreen({
           onCursorMove={cursor.onCursorMove}
           cellLabel={cursor.cellLabel}
         />
-        <div className="flex flex-col gap-4 w-full max-w-[480px]">
+        <div className="flex flex-col gap-4 w-full max-w-120">
           <h1
             ref={headingRef}
             tabIndex={-1}

@@ -87,7 +87,7 @@ export default function Home() {
       <header className="flex justify-between items-center px-8 py-2.5 border-b-3 border-ink shrink-0">
         <span className="font-extrabold text-xl tracking-[0.04em]">BINGO</span>
       </header>
-      <main className="w-full max-w-[560px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
+      <main className="w-full max-w-140 mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
         <h1
           ref={headingRef}
           tabIndex={-1}
