@@ -7,7 +7,6 @@ import { SEAT_SYMBOLS, wordForSize } from "@/lib/levels";
 import { playSound } from "@/lib/audio";
 import { announce } from "@/lib/announcer";
 import { hintFromNearest } from "@/lib/announceText";
-import { getOrCreatePlayerId } from "@/lib/player";
 import { useGameStore } from "@/lib/gameStore";
 import { useBingoSocket } from "./useBingoSocket";
 
@@ -25,7 +24,7 @@ export function useBingoGame() {
   const draftBoard = useGameStore((s) => s.draftBoard);
   const results = useGameStore((s) => s.results);
 
-  const playerId = typeof window !== "undefined" ? getOrCreatePlayerId() : "";
+  const playerId = useGameStore((s) => s.viewerId) ?? "";
   const size = snapshot?.size ?? 5;
   const word = wordForSize(size);
   const status = snapshot?.status;

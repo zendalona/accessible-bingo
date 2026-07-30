@@ -10,6 +10,12 @@ export class ValidationError extends Error {
   }
 }
 
+/**
+ * Guards a display name. Names are no longer typed in by players — they are
+ * derived from the signup email — but a username read back from the profiles
+ * table still passes through here so a malformed row cannot push an oversized
+ * name into a room snapshot.
+ */
 export function validateName(raw: unknown): string {
   if (typeof raw !== "string") throw new ValidationError("bad_name", "Name is required.");
   const name = raw.trim();
@@ -47,11 +53,4 @@ export function validateCalledNumber(raw: unknown, size: number): number {
     );
   }
   return raw as number;
-}
-
-export function validatePlayerId(raw: unknown): string {
-  if (typeof raw !== "string" || raw.length < 8 || raw.length > 64) {
-    throw new ValidationError("bad_player", "Invalid player id.");
-  }
-  return raw;
 }

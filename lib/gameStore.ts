@@ -7,12 +7,18 @@ import type {
 import { handleSnapshotAudio } from "@/lib/audio";
 import { announce, handleSnapshotSpeech } from "@/lib/announcer";
 import { speakLines } from "@/lib/announceText";
-import { getOrCreatePlayerId } from "@/lib/player";
 
 // All room/game state lives here, written only by socket listeners and acks.
 // Components read through the hooks — business logic stays out of JSX.
 
 interface GameStoreState {
+  /**
+   * The signed-in player's id, so non-React code (the socket listeners below)
+   * can tell "you" from "them". Resolved on the server and seeded once, just
+   * before the socket connects — the server is still the only authority on who
+   * you are; this is purely for rendering and speech.
+   */
+  viewerId: string | null;
   snapshot: RoomSnapshot | null;
   /** Your own board as confirmed by the server (never anyone else's). */
   yourBoard: number[] | null;
@@ -24,6 +30,7 @@ interface GameStoreState {
   /** Join failure for the current room page (room not found / full / started). */
   joinError: GameError | null;
 
+  setViewer: (id: string) => void;
   applySnapshot: (snap: RoomSnapshot) => void;
   setDraftBoard: (board: number[] | null) => void;
   setResults: (results: PlayerResult[]) => void;
@@ -34,6 +41,7 @@ interface GameStoreState {
 }
 
 export const useGameStore = create<GameStoreState>((set, get) => ({
+  viewerId: null,
   snapshot: null,
   yourBoard: null,
   draftBoard: null,
@@ -41,11 +49,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   lastError: null,
   joinError: null,
 
+  setViewer: (id) => set({ viewerId: id }),
+
   applySnapshot: (snap) => {
     const prev = get().snapshot;
     // Earcons and speech are derived from the server-state diff, so what you
     // hear always reflects confirmed game state.
-    const playerId = getOrCreatePlayerId();
+    const playerId = get().viewerId ?? "";
     handleSnapshotAudio(prev, snap, playerId);
     handleSnapshotSpeech(
       prev,
@@ -70,7 +80,7 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     const winnerId = get().snapshot?.winnerId;
     const winner = results.find((r) => r.playerId === winnerId);
     if (winner) {
-      const who = winnerId === getOrCreatePlayerId() ? "You" : winner.name;
+      const who = winnerId === get().viewerId ? "You" : winner.name;
       announce(`${who} won with ${speakLines(winner.lines)}.`, "polite");
     }
     set({ results });
@@ -84,6 +94,8 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   },
   clearError: () => set({ lastError: null }),
   setJoinError: (error) => set({ joinError: error }),
+  // viewerId is identity, not room state — leaveRoom() calls reset() and the
+  // signed-in player has not changed.
   reset: () =>
     set({
       snapshot: null,

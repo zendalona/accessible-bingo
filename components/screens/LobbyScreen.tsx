@@ -95,6 +95,7 @@ export function LobbyScreen({
               <LobbyPlayerCard
                 key={player.id}
                 player={{
+                  id: player.id,
                   symbol: SEAT_SYMBOLS[player.seat],
                   name: isYou ? "You" : player.name,
                   letters: 0,

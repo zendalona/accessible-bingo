@@ -7,8 +7,8 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 3;
 
 export interface Player {
-  id: string; // UUID generated client-side, stored in localStorage
-  name: string;
+  id: string; // auth.users.id — verified at the handshake, never client-supplied
+  name: string; // username from public.profiles, derived from the signup email
   seat: number; // 0..2, clockwise turn order by join order
   ready: boolean; // lobby: ready to start · setup: board submitted
   board?: number[]; // flat, length size² — never sent to other players
@@ -91,12 +91,14 @@ export interface AudioTokenGrant {
 }
 
 export interface ClientToServerEvents {
+  // Neither event carries a name: the player's identity comes from the
+  // authenticated handshake, so there is nothing client-supplied to trust.
   create_room: (
-    payload: { name: string; size: number },
+    payload: { size: number },
     ack: (res: Ack<{ code: string }>) => void,
   ) => void;
   join_room: (
-    payload: { code: string; name: string },
+    payload: { code: string },
     ack: (res: Ack<RoomSnapshot>) => void,
   ) => void;
   player_ready: (payload: { ready: boolean }) => void;
@@ -124,10 +126,20 @@ export interface ServerToClientEvents {
     results: PlayerResult[];
   }) => void;
   error: (error: GameError) => void;
+  /**
+   * The same account connected somewhere else and now owns this player. Sent to
+   * the older socket, which would otherwise sit on a board that silently stops
+   * updating. Mirrors LiveKit's DUPLICATE_IDENTITY handling.
+   */
+  session_superseded: () => void;
 }
 
 export interface SocketData {
-  playerId: string;
-  name: string;
+  /** auth.users.id, set by the handshake middleware. */
+  userId: string;
+  /** Display name from the authenticated profile — never from a payload. */
+  username: string;
+  /** Access-token expiry in ms; the socket is dropped when it passes. */
+  expiresAtMs: number;
   roomCode?: string;
 }

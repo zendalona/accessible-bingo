@@ -20,9 +20,9 @@ import { announce } from "@/lib/announcer";
 import { useMicMode } from "@/lib/settings";
 import { voiceStatusText } from "@/lib/voiceStatus";
 import { displayCode } from "@/lib/levels";
-import { getPlayerName } from "@/lib/player";
+import type { AuthUser } from "@/lib/auth/user";
 
-export function RoomView({ code }: { code: string }) {
+export function RoomView({ code, user }: { code: string; user: AuthUser }) {
   const router = useRouter();
   const canonical = useMemo(
     () => code.trim().toUpperCase().replace(/[\s_]+/g, "-"),
@@ -30,19 +30,9 @@ export function RoomView({ code }: { code: string }) {
   );
   const display = displayCode(canonical);
 
-  // Registration gate: no name yet → collect it on the home screen first.
-  const [named, setNamed] = useState(false);
-  useEffect(() => {
-    if (!getPlayerName()) {
-      router.replace(`/?join=${canonical.toLowerCase()}`);
-    } else {
-      // localStorage is browser-only; this gate must run post-hydration.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setNamed(true);
-    }
-  }, [canonical, router]);
-
-  const room = useGameRoom(named ? canonical : undefined);
+  // No registration gate: the page is already authenticated on the server, so
+  // the room can be joined on the first render.
+  const room = useGameRoom(canonical, user.id);
   const game = useBingoGame();
 
   const [helpOpen, setHelpOpen] = useState(false);

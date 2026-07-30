@@ -78,6 +78,7 @@ export function PlayScreen({
   const voice = useAudioRoom();
   const voiceById = new Map(voice.participants.map((p) => [p.id, p]));
   const seatList: SeatPlayer[] = players.map((p) => ({
+    id: p.id,
     symbol: SEAT_SYMBOLS[p.seat],
     name: p.id === playerId ? "You" : p.name,
     letters: p.letters,

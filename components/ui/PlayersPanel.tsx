@@ -14,8 +14,10 @@ export function PlayersPanel({
     >
       <h2 className="text-lg font-extrabold">Players</h2>
       <ul className="flex flex-col gap-3 list-none m-0 p-0">
+        {/* Keyed on the account id — a name-keyed list reuses the wrong DOM
+            node the moment two players share a display name. */}
         {players.map((player) => (
-          <li key={player.name}>
+          <li key={player.id}>
             <PlayPlayerCard player={player} totalLetters={totalLetters} />
           </li>
         ))}
