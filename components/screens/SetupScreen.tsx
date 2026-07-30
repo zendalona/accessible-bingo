@@ -14,9 +14,9 @@ export function SetupScreen({
   code: string;
   game: ReturnType<typeof useBingoGame>;
 }) {
-  const { size, cells, players, submitted, board, markedIndices } = game;
+  const { size, cells, players, submitted, board } = game;
   const headingRef = useFocusOnMount<HTMLHeadingElement>();
-  const cursor = useGridCursor(size, board, markedIndices);
+  const cursor = useGridCursor(size, board);
   const total = size * size;
   const readyCount = players.filter((p) => p.ready).length;
 
@@ -35,7 +35,7 @@ export function SetupScreen({
           size={size}
           cells={cells}
           cellSize={`min(88px, calc((100dvh - 160px) / ${size}))`}
-          label={`Your board, ${size} by ${size}. Use W A S D or arrow keys to move.`}
+          label={`Your board, ${size} by ${size}. Arrow keys to move.`}
           interactive
           cursorIndex={cursor.cursorIndex}
           onCursorMove={cursor.onCursorMove}

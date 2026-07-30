@@ -1,20 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { SHORTCUTS } from "@/lib/shortcuts";
 import { Button } from "./Button";
-
-const SHORTCUTS: { keys: string; action: string }[] = [
-  { keys: "Space (hold)", action: "Talk to other players — push-to-talk" },
-  { keys: "Tab", action: "Move between controls" },
-  { keys: "W A S D / arrows", action: "Move around your board" },
-  { keys: "Home / End", action: "Jump to the start or end of a board row" },
-  { keys: "C", action: "Focus the call input (on your turn)" },
-  { keys: "G", action: "Focus your board" },
-  { keys: "R", action: "Repeat the last announcement" },
-  { keys: "S", action: "Toggle spoken announcements" },
-  { keys: "?", action: "Open this help" },
-  { keys: "Esc", action: "Close this help" },
-];
 
 /** Native <dialog> — focus trap, Esc, and inert background come free. */
 export function ShortcutsDialog({
@@ -51,7 +40,10 @@ export function ShortcutsDialog({
           </div>
         ))}
       </dl>
-      <div className="mt-5 flex justify-end">
+      <div className="mt-5 flex items-center justify-between gap-4 flex-wrap">
+        <Link href="/how-to-play" className="text-base">
+          Full how-to-play guide
+        </Link>
         <Button className="h-10 px-5 text-base" onClick={onClose}>
           Close
         </Button>

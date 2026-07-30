@@ -11,36 +11,8 @@ import { SEAT_SYMBOLS } from "@/lib/levels";
 import type { useGameRoom } from "@/lib/hooks/useGameRoom";
 import { useFocusOnMount } from "@/lib/hooks/useFocusOnMount";
 import { useAudioRoom } from "@/lib/hooks/useAudioRoom";
-import type { AudioRoomSnapshot } from "@/lib/livekit/audioRoom";
-
-function voiceStatusText(voice: AudioRoomSnapshot): { title: string; detail: string } {
-  switch (voice.state) {
-    case "connected":
-      return {
-        title: voice.isMicOpen ? "Voice on — you are talking" : "Voice connected",
-        detail: "Hold Space to talk to the other players.",
-      };
-    case "connecting":
-      return { title: "Connecting voice…", detail: "You can play while it connects." };
-    case "reconnecting":
-      return { title: "Voice reconnecting…", detail: "Hang tight — the game keeps going." };
-    case "mic_denied":
-      return {
-        title: "Microphone blocked",
-        detail: "You can hear the others. Allow the microphone in your browser, then hold Space.",
-      };
-    case "superseded":
-      return {
-        title: "Voice active in another tab",
-        detail: "Close the other tab to talk from this one.",
-      };
-    default:
-      return {
-        title: "Voice unavailable",
-        detail: "Game announcements carry everything essential.",
-      };
-  }
-}
+import { useMicMode } from "@/lib/settings";
+import { voiceStatusText } from "@/lib/voiceStatus";
 
 export function LobbyScreen({
   code,
@@ -56,7 +28,8 @@ export function LobbyScreen({
   const voice = useAudioRoom();
   const voiceById = new Map(voice.participants.map((p) => [p.id, p]));
   const localVoice = voice.participants.find((p) => p.isLocal);
-  const voiceStatus = voiceStatusText(voice);
+  const micMode = useMicMode();
+  const voiceStatus = voiceStatusText(voice, micMode);
 
   const copyInvite = async () => {
     try {

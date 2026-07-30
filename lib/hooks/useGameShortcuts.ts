@@ -1,28 +1,29 @@
 "use client";
 
 import { useEffect } from "react";
-import { repeatLastAnnouncement, toggleSpeech } from "@/lib/announcer";
-import { focusBoardCell, focusCallInput } from "@/lib/focusBoard";
+import {
+  announceCursor,
+  repeatLastAnnouncement,
+  toggleMicMode,
+  toggleSpeech,
+} from "@/lib/announcer";
+import { findBoardCell } from "@/lib/focusBoard";
 
 /**
- * Global single-key shortcuts for the room. Skipped while typing in an
- * input, while the help dialog is open, and for keys the grid already
- * handled (its handler runs first and calls preventDefault).
+ * Global single-key shortcuts for the room. Skipped while typing in an input
+ * and while any modal dialog is open.
+ *
+ * The board no longer binds WASD, so these letters now reach the handler even
+ * when a board cell has focus — which is what makes B, S and R usable without
+ * tabbing away from the board first.
  */
-export function useGameShortcuts({
-  isMyTurn,
-  helpOpen,
-  onOpenHelp,
-}: {
-  isMyTurn: boolean;
-  helpOpen: boolean;
-  onOpenHelp: () => void;
-}) {
+export function useGameShortcuts({ onOpenHelp }: { onOpenHelp: () => void }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.defaultPrevented) return; // grid WASD ("s") already consumed it
-      if (helpOpen) return;
+      if (e.defaultPrevented) return; // the grid already consumed it (Enter)
+      // One check for every modal — help, call confirmation, exit confirmation.
+      if (document.querySelector("dialog[open]")) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -45,15 +46,24 @@ export function useGameShortcuts({
           e.preventDefault();
           toggleSpeech();
           break;
-        case "c":
-          if (isMyTurn && focusCallInput()) e.preventDefault();
+        case "m":
+          e.preventDefault();
+          toggleMicMode();
           break;
-        case "g":
-          if (focusBoardCell()) e.preventDefault();
+        case "b": {
+          const cell = findBoardCell();
+          if (!cell) break;
+          e.preventDefault();
+          cell.focus();
+          // Announce explicitly rather than relying on the focus event: the
+          // cell may already have been focused, in which case no event fires.
+          // The aria-label is already "Number 8. Row 2. Column 3."
+          announceCursor(cell.getAttribute("aria-label") ?? "");
           break;
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isMyTurn, helpOpen, onOpenHelp]);
+  }, [onOpenHelp]);
 }
