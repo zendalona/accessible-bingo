@@ -48,17 +48,24 @@ export function speakLines(lines: LineDescriptor[]): string {
 }
 
 /**
- * "Row 2, column 3, number 14, marked." — spoken/labelled grid cell.
- * Unmarked cells say nothing about their state: silence is the faster signal
- * when you are moving across a mostly-empty board.
+ * "Number 14. Row 2. Column 3." — spoken/labelled grid cell.
+ *
+ * The number comes first because it is what you act on; row and column follow
+ * as position. Marked state is deliberately absent: navigation stays as short
+ * as possible, and whether a number is still callable is reported by the call
+ * confirmation instead.
  */
 export function cellDescription(
   idx: number,
   board: number[],
-  markedIndices: ReadonlySet<number>,
   size: number,
 ): string {
   const { row, col } = positionOf(idx, size);
-  const marked = markedIndices.has(idx) ? ", marked" : "";
-  return `Row ${row}, column ${col}, number ${board[idx]}${marked}.`;
+  return `Number ${board[idx]}. Row ${row}. Column ${col}.`;
+}
+
+/** "number 14, at row 2, column 3" — mid-sentence position, for dialogs. */
+export function cellPosition(idx: number, board: number[], size: number): string {
+  const { row, col } = positionOf(idx, size);
+  return `number ${board[idx]}, at Row ${row}, Column ${col}`;
 }

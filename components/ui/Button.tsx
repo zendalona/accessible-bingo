@@ -18,18 +18,30 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   softDisabled?: boolean;
 }
 
+// Unavailable buttons are dimmed by SWAPPING colours, never with opacity.
+// Opacity would drop the label to roughly 2.4:1 against the page, and a
+// softDisabled button stays in the tab order — so it gets no exemption from
+// the WCAG AA contrast requirement. Canvas + ink-soft clears it at ~7.9:1.
+const UNAVAILABLE =
+  "bg-canvas text-ink-soft border-ink-soft shadow-none cursor-not-allowed";
+
 export function Button({
   variant = "primary",
   className = "",
   type = "button",
   softDisabled = false,
+  disabled,
   ...props
 }: ButtonProps) {
+  const unavailable = softDisabled || disabled === true;
   return (
     <button
       type={type}
+      disabled={disabled}
       aria-disabled={softDisabled || undefined}
-      className={`font-extrabold font-sans border-3 border-ink rounded shadow-hard cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${softDisabled ? "opacity-45 cursor-not-allowed" : ""} ${variants[variant]} ${className}`}
+      className={`font-extrabold font-sans border-3 rounded ${
+        unavailable ? UNAVAILABLE : `border-ink shadow-hard cursor-pointer ${variants[variant]}`
+      } ${className}`}
       {...props}
     />
   );

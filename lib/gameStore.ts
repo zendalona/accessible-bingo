@@ -75,7 +75,13 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
     }
     set({ results });
   },
-  setError: (error) => set({ lastError: error }),
+  setError: (error) => {
+    // The banner is role="alert", but that only reaches screen readers —
+    // announce so a rejected action is audible when playing purely by ear.
+    // Covers not_your_turn, already_called, bad_number and bad_state in one place.
+    announce(error.message, "assertive");
+    set({ lastError: error });
+  },
   clearError: () => set({ lastError: null }),
   setJoinError: (error) => set({ joinError: error }),
   reset: () =>

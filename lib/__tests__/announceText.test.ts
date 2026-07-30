@@ -3,6 +3,7 @@ import type { LineDescriptor } from "@/server/types";
 import { buildLines, evaluate } from "@/server/bingoGame";
 import {
   cellDescription,
+  cellPosition,
   formatLines,
   hintFromNearest,
   lineLabel,
@@ -68,16 +69,23 @@ describe("formatLines / speakLines", () => {
 describe("cellDescription", () => {
   const board = Array.from({ length: 9 }, (_, i) => i + 1);
 
-  it("calls out marked cells", () => {
-    expect(cellDescription(4, board, new Set([4]), 3)).toBe(
-      "Row 2, column 2, number 5, marked.",
-    );
+  it("leads with the number, then 1-based row and column", () => {
+    expect(cellDescription(4, board, 3)).toBe("Number 5. Row 2. Column 2.");
+    expect(cellDescription(0, board, 3)).toBe("Number 1. Row 1. Column 1.");
+    expect(cellDescription(8, board, 3)).toBe("Number 9. Row 3. Column 3.");
   });
 
-  it("stays silent about unmarked cells", () => {
-    expect(cellDescription(0, board, new Set(), 3)).toBe(
-      "Row 1, column 1, number 1.",
-    );
-    expect(cellDescription(8, board, new Set([4]), 3)).not.toMatch(/marked/);
+  it("never mentions marked state — navigation stays short", () => {
+    for (let i = 0; i < board.length; i++) {
+      expect(cellDescription(i, board, 3)).not.toMatch(/marked/);
+    }
+  });
+});
+
+describe("cellPosition", () => {
+  const board = Array.from({ length: 16 }, (_, i) => i + 1);
+
+  it("reads as a clause inside the call confirmation sentence", () => {
+    expect(cellPosition(1, board, 4)).toBe("number 2, at Row 1, Column 2");
   });
 });
