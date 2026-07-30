@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect } from "react";
 import { MIN_PLAYERS, type Ack, type GameError, type RoomSnapshot } from "@/server/types";
-import { getOrCreatePlayerId, getPlayerName, setPlayerName } from "@/lib/player";
 import { useGameStore } from "@/lib/gameStore";
 import { getSocket, useBingoSocket, type BingoSocket } from "./useBingoSocket";
 
@@ -17,24 +16,27 @@ function emitWhenConnected(s: BingoSocket, fn: () => void) {
 /**
  * Room lifecycle: create/join/ready/level/start/leave/rematch.
  * Pass the canonical room code ("TIGER-MOON") to join it on mount and
- * automatically rejoin after any reconnect (same player UUID restores state).
+ * automatically rejoin after any reconnect — the authenticated account id is
+ * the reconnection key, so the seat, board and progress come back.
+ *
+ * `viewerId` is the signed-in player's id, resolved on the server.
  */
-export function useGameRoom(canonicalCode?: string) {
-  const { socket, connected } = useBingoSocket();
+export function useGameRoom(canonicalCode?: string, viewerId?: string) {
+  const { socket, connected } = useBingoSocket(viewerId);
   const snapshot = useGameStore((s) => s.snapshot);
   const joinError = useGameStore((s) => s.joinError);
   const lastError = useGameStore((s) => s.lastError);
   const clearError = useGameStore((s) => s.clearError);
 
-  const playerId = typeof window !== "undefined" ? getOrCreatePlayerId() : "";
+  const playerId = useGameStore((s) => s.viewerId) ?? "";
 
   useEffect(() => {
     if (!canonicalCode) return;
     const s = getSocket();
+    // No name in the payload: the server takes it from the authenticated
+    // handshake, so there is nothing to gate on here.
     const join = () => {
-      const name = getPlayerName();
-      if (!name) return; // caller redirects to the name form
-      s.emit("join_room", { code: canonicalCode, name }, (res: Ack<RoomSnapshot>) => {
+      s.emit("join_room", { code: canonicalCode }, (res: Ack<RoomSnapshot>) => {
         if (res.ok) useGameStore.getState().applySnapshot(res.data);
         else useGameStore.getState().setJoinError(res.error);
       });
@@ -47,12 +49,11 @@ export function useGameRoom(canonicalCode?: string) {
   }, [canonicalCode]);
 
   const createRoom = useCallback(
-    (name: string, size: number) =>
+    (size: number) =>
       new Promise<string>((resolve, reject) => {
-        setPlayerName(name);
         const s = getSocket();
         emitWhenConnected(s, () => {
-          s.emit("create_room", { name, size }, (res: Ack<{ code: string }>) => {
+          s.emit("create_room", { size }, (res: Ack<{ code: string }>) => {
             if (res.ok) resolve(res.data.code);
             else reject(res.error satisfies GameError);
           });

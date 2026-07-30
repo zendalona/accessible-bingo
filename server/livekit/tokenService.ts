@@ -37,8 +37,8 @@ export class LiveKitTokenService {
   constructor(private config: LiveKitConfig) {}
 
   async createToken(opts: {
-    identity: string; // persistent playerId UUID
-    name: string; // display name
+    identity: string; // authenticated auth.users.id — same as the player id
+    name: string; // display name from the authenticated profile
     roomCode: string; // canonical "TIGER-MOON" — doubles as the LiveKit room name
   }): Promise<string> {
     const token = new AccessToken(this.config.apiKey, this.config.apiSecret, {

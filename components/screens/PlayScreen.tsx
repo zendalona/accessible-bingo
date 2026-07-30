@@ -24,7 +24,7 @@ function CallHint() {
   return (
     <div
       aria-hidden="true"
-      className="w-full max-w-[600px] text-base font-bold text-ink-soft text-center"
+      className="w-full max-w-150 text-base font-bold text-ink-soft text-center"
     >
       Double-click a number to call it — or move with the arrow keys and press
       Enter.
@@ -78,6 +78,7 @@ export function PlayScreen({
   const voice = useAudioRoom();
   const voiceById = new Map(voice.participants.map((p) => [p.id, p]));
   const seatList: SeatPlayer[] = players.map((p) => ({
+    id: p.id,
     symbol: SEAT_SYMBOLS[p.seat],
     name: p.id === playerId ? "You" : p.name,
     letters: p.letters,
@@ -186,7 +187,7 @@ export function PlayScreen({
               id="board-desktop"
               cellSize={`min(88px, calc((100dvh - ${isMyTurn ? 330 : 280}px) / ${size}))`}
             />
-            <div className="w-full max-w-[600px] bg-surface border-3 border-ink rounded shadow-hard px-4 py-2 text-lg font-bold">
+            <div className="w-full max-w-150 bg-surface border-3 border-ink rounded shadow-hard px-4 py-2 text-lg font-bold">
               {statusText}
             </div>
             {isMyTurn && <CallHint />}
@@ -196,7 +197,7 @@ export function PlayScreen({
       </div>
 
       {/* ============ Mobile stack (1f) ============ */}
-      <div className="xl:hidden flex flex-col flex-1 min-h-0 w-full max-w-[420px] mx-auto">
+      <div className="xl:hidden flex flex-col flex-1 min-h-0 w-full max-w-105 mx-auto">
         <header className="flex justify-between items-center px-4 py-2 border-b-3 border-ink shrink-0">
           <span className="font-extrabold text-base font-mono">{code}</span>
         </header>

@@ -1,5 +1,7 @@
 // View model for player cards — filled from server state by the hooks.
 export interface SeatPlayer {
+  /** Account id — the stable list key, since display names can repeat. */
+  id: string;
   symbol: string;
   name: string;
   letters: number;

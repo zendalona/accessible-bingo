@@ -50,6 +50,9 @@ voice reads as unavailable — the game stays fully playable, as designed. See
 - **WCAG AA contrast** throughout, [Atkinson
   Hyperlegible](https://www.brailleinstitute.org/freefont/) type, and earcons
   for calls, line completions, wins and mic state.
+- **Accessible sign-in.** Labelled fields with spoken hints, errors announced
+  assertively *and* focused, audible pending states, and a show/hide toggle on
+  every password — plus the forms work with JavaScript turned off.
 
 Full player-facing documentation lives at `/how-to-play` in the running app.
 
@@ -68,8 +71,11 @@ Full player-facing documentation lives at `/how-to-play` in the running app.
 | Tests | **Vitest** |
 | Runtime | Node 20+, run through **tsx**; pnpm for packages |
 
-Deliberately **no database** — rooms live in memory in the server process, so a
-restart clears them.
+| Accounts | **Supabase Auth** (email + password) with `@supabase/ssr` |
+
+Deliberately **no game database** — rooms live in memory in the server process,
+so a restart clears them. Supabase Postgres holds only accounts and a one-column
+`profiles` table for display names.
 
 ---
 
@@ -79,7 +85,41 @@ restart clears them.
 
 - **Node.js 20 or newer** (developed on 24)
 - **pnpm** (`npm install -g pnpm`)
+- A **Supabase project** — required; the game is unplayable without accounts
 - Optional: **Docker** or the `livekit-server` binary, for voice chat
+
+### Supabase setup
+
+One-time, in the [Supabase dashboard](https://supabase.com/dashboard):
+
+1. **Keys** — Project Settings → API Keys. Copy the project URL and the
+   *publishable* key into `.env.local` (see `.env.example`). There is no
+   service-role key in this project and you should not add one: every query runs
+   as the signed-in user, so row level security applies.
+2. **Schema** — SQL Editor → New query → paste
+   [`supabase/migrations/0001_profiles.sql`](supabase/migrations/0001_profiles.sql)
+   → Run. This creates the `profiles` table, its RLS policies, and the trigger
+   that derives a display name from each new signup's email.
+3. **Email confirmation** — Authentication → Providers → Email: make sure
+   *Confirm email* is on. Sign-in is blocked until the address is verified.
+4. **Redirect URLs** — Authentication → URL Configuration: set the Site URL and
+   add `http://localhost:3000/auth/callback` (plus your production origin) to the
+   redirect allow-list. Without this, links in emails fall back to the Site URL.
+5. **Signing keys** (recommended) — Project Settings → JWT Keys. With asymmetric
+   keys, tokens are verified locally; with the legacy shared secret, every page
+   render and socket connection costs a round trip to the Auth server.
+6. **Email templates** (recommended) — Authentication → Email Templates. Change
+   *Confirm signup* and *Reset password* to use the token-hash form:
+
+   ```
+   {{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=signup&next=/
+   {{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password
+   ```
+
+   The default `{{ .ConfirmationURL }}` links work too, but they use PKCE, which
+   needs the browser that started the flow — so they fail when someone opens the
+   link on their phone or inside a mail app's in-app browser. `/auth/callback`
+   handles both shapes; this change just makes the reliable one the default.
 
 ### Install and run
 
@@ -108,14 +148,22 @@ simply reports voice as unavailable — set it up below when you want it.
 
 ### Playing locally
 
-A room needs **at least 2 players** (maximum 3), so open a second browser tab:
+A room needs **at least 2 players** (maximum 3), and a player is an *account*,
+not a tab — so testing locally needs **two confirmed accounts** in two browser
+profiles (or one normal window and one private window):
 
-1. Enter a name and choose **Create a room** — you get a code like `TIGER-MOON`.
-2. In a second tab, enter a different name, type that code, and press `Enter`.
-3. Mark both players **Ready**, then start the game from the host tab.
+1. Sign up at `/signup`, click the link in the confirmation email, and repeat for
+   a second address.
+2. Signed in as the first account, choose **Create a room** — you get a code like
+   `TIGER-MOON`. There is no name to type: your display name is the part of your
+   email before the `@`.
+3. As the second account, type that code and press `Enter`.
+4. Mark both players **Ready**, then start the game from the host window.
 
-Each browser tab is a separate player: identity is a UUID kept in
-`localStorage`, so a reload rejoins the same seat.
+Identity is your Supabase account id, so a reload — or moving to another browser
+entirely — rejoins the same seat, board and progress. Opening the same account in
+a second window does *not* create a second player: the newer window takes over
+and the older one says so.
 
 ### Other scripts
 
@@ -125,6 +173,17 @@ pnpm build   # production build + typecheck
 pnpm lint    # ESLint
 pnpm start   # run the production build
 ```
+
+There is also a headless end-to-end check of the whole multiplayer flow. It signs
+in as two real accounts, because the socket handshake requires a verified session
+and there is deliberately no test bypass on the server:
+
+```bash
+pnpm tsx scripts/smoke.ts
+```
+
+Set `SMOKE_A_EMAIL`/`SMOKE_A_PASSWORD` and `SMOKE_B_EMAIL`/`SMOKE_B_PASSWORD` to
+two confirmed accounts; without them the script exits early and says so.
 
 ---
 
@@ -150,11 +209,43 @@ app.prepare().then(() => {
 
 ### Authentication and identity
 
-Each client connects with `auth: { playerId, name }`, where `playerId` is a
-UUID generated in the browser and persisted to `localStorage`. An `io.use()`
-middleware validates it into `socket.data` once, so no later handler has to
-trust a client-supplied identity. Reconnecting with the same UUID restores the
-player's seat, board and progress.
+Accounts are Supabase email + password, confirmed by email. There is no guest
+mode and no username field: your display name is derived from the email local
+part (`john.doe@gmail.com` plays as `john.doe`), stored in `profiles` by a
+database trigger, and suffixed if it is already taken.
+
+Identity is verified in three independent places, because none of them can cover
+the others:
+
+| Layer | What it does |
+| --- | --- |
+| [`proxy.ts`](proxy.ts) | Persists the token refresh — the only request path that can write cookies — and redirects signed-out visitors to `/login?next=…`. |
+| [`lib/auth/user.ts`](lib/auth/user.ts) | `requireUser()` re-verifies on every protected render. This is the boundary that actually holds: a proxy matcher is a routing rule, and Server Functions are POSTs to their host page, so matcher coverage can change without anyone noticing. |
+| [`server/auth.ts`](server/auth.ts) | Verifies the socket handshake. Socket.IO answers `/socket.io/*` before Next sees it, so it must authenticate itself. |
+
+Everything is verified with `getClaims()`, never `getSession()` — the latter
+returns whatever is in the cookie without checking the signature.
+
+**Why the handshake takes an access token rather than reading cookies.**
+`getClaims()` with no argument calls `getSession()` first, which *refreshes* an
+expiring token. A refresh rotates the refresh token, and a handshake has no HTTP
+response to write the new cookies to — so the browser would keep presenting a
+rotated-away token until Supabase revoked the session and signed the player out
+mid-game. Instead the client passes its token through socket.io's function form
+of `auth` (re-evaluated on every reconnect, so it is never stale) and the server
+calls `getClaims(token)`, which verifies and nothing else. The token is a signed
+JWT, so this is not a client-supplied identity — forging one needs the signing
+key.
+
+`socket.data.userId` is the account id, which is also the reconnection key and
+the LiveKit participant identity. When the token expires the server drops the
+socket; the client reconnects with a fresh one, and the 60-second disconnect
+grace means the seat, board and progress survive the gap. If the session is
+genuinely gone, the handshake is refused and the player is sent to `/login`.
+
+LiveKit needs no separate protection: tokens are minted inside the authenticated
+`request_audio_token` ack, with identity and name taken from `socket.data`. There
+is no HTTP token endpoint to secure.
 
 ### Events
 
@@ -173,11 +264,15 @@ player's seat, board and progress.
 | `leave_room` | Leave deliberately |
 | `request_audio_token` | Ack returns a LiveKit access token |
 
+No payload carries a player name or id. `create_room` sends only a size and
+`join_room` only a code — identity comes from the authenticated handshake, so
+there is nothing client-supplied for a handler to trust.
+
 **Server → client** (`ServerToClientEvents`):
 
 `room_created` · `player_joined` · `player_left` · `room_updated` ·
 `game_started` · `game_state_updated` · `turn_changed` · `winner_declared` ·
-`error`
+`session_superseded` · `error`
 
 Room membership uses Socket.IO rooms (one channel per game code), so a call
 broadcasts to exactly the right players.
@@ -207,6 +302,12 @@ second grace period** during which a reconnect restores the seat; only after it
 expires is the player removed. Removal then handles host hand-off, turn
 advance, and a walkover win if just one player remains — the same path a
 deliberate `leave_room` takes.
+
+Only the socket that currently *owns* a player triggers this. A second window on
+the same account supersedes the first, and closing either one must not mark a
+player whose live socket is elsewhere as disconnected — doing so would show them
+offline and hand their turn away, since turn advance prefers connected players.
+Expiry-driven reconnects (above) ride the same grace period.
 
 ---
 
@@ -296,14 +397,24 @@ and the How to Play page.
 ## Project structure
 
 ```
+proxy.ts                Session refresh + signed-out redirects (Next 16 middleware)
 app/                    Next.js App Router
-  page.tsx              Home — name, create room, join room
-  how-to-play/          Player documentation
+  page.tsx              Home — authenticates, then renders HomeView
+  HomeView.tsx          Create room, join by code
+  (auth)/               login · signup · forgot-password · reset-password ·
+                        confirm-email, sharing one layout and one Announcer
+  auth/callback/        Confirmation and recovery links land here
+  how-to-play/          Player documentation (public)
   room/[code]/          Room shell (RoomView) hosting all game phases
 components/
+  auth/                 AuthCard, AuthField, the four forms, AccountBar
   screens/              Lobby · Setup · Play · GameOver · HowToPlay
   ui/                   BingoGrid, dialogs, toggles, panels
 lib/
+  auth/user.ts          requireUser() — the server-side protection boundary
+  auth/actions.ts       Server actions: sign up / in / out, reset password
+  username.ts           Pure email → display name (mirrors the SQL trigger)
+  safePath.ts           Pure ?next= validator, blocks open redirects
   gridNav.ts            Pure board-cursor navigation (arrow keys, wrapping)
   announcer.ts          Snapshot-diff → spoken sentences
   announceText.ts       Pure sentence builders
@@ -314,10 +425,13 @@ lib/
   hooks/                useGameRoom, useBingoGame, usePushToTalk, …
 server/
   index.ts              Next + Socket.IO on one port
+  auth.ts              Handshake token verification
   socket.ts             Event handlers, personalized emits
   roomManager.ts        Room lifecycle and rule enforcement
   bingoGame.ts          Pure engine — imported by server AND client
   livekit/              Token minting
+utils/supabase/         Browser, server and proxy clients
+supabase/migrations/    Schema to paste into the dashboard SQL editor
 ```
 
 Logic that can be pure is kept pure (`bingoGame`, `gridNav`, `announceText`,
@@ -345,7 +459,9 @@ pnpm test
 
 Covers the pure layers: the game engine and line detection, board validation,
 room lifecycle and rule enforcement, grid navigation and wrapping,
-push-to-talk edge cases, LiveKit token minting, and announcement text.
+push-to-talk edge cases, LiveKit token minting, announcement text, display-name
+derivation, redirect-target validation, and the handshake trust decision (which
+tokens are accepted, and which username ends up on the player).
 
 ---
 

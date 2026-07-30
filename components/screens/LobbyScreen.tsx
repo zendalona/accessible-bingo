@@ -59,7 +59,7 @@ export function LobbyScreen({
         <span className="font-extrabold text-xl tracking-[0.04em]">BINGO</span>
         <span className="font-bold text-base text-ink-soft">Lobby</span>
       </header>
-      <main className="w-full max-w-[960px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
+      <main className="w-full max-w-240 mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)]">
         <div className="flex items-center justify-center gap-6 flex-wrap">
           <h1
             ref={headingRef}
@@ -95,6 +95,7 @@ export function LobbyScreen({
               <LobbyPlayerCard
                 key={player.id}
                 player={{
+                  id: player.id,
                   symbol: SEAT_SYMBOLS[player.seat],
                   name: isYou ? "You" : player.name,
                   letters: 0,
@@ -109,7 +110,7 @@ export function LobbyScreen({
           })}
         </div>
         <Panel className="px-6 py-3 flex items-center gap-6 flex-wrap">
-          <div className="flex flex-col gap-1 flex-1 min-w-[260px]" role="status">
+          <div className="flex flex-col gap-1 flex-1 min-w-65" role="status">
             <span className="text-lg font-extrabold">{voiceStatus.title}</span>
             <span className="text-base text-ink-soft">{voiceStatus.detail}</span>
           </div>

@@ -27,7 +27,7 @@ export function ShortcutsDialog({
       ref={ref}
       onClose={onClose}
       aria-label="Keyboard shortcuts"
-      className="m-auto bg-surface text-ink border-3 border-ink rounded shadow-hard-lg p-6 max-w-[440px] w-[calc(100vw-40px)] backdrop:bg-ink/40"
+      className="m-auto bg-surface text-ink border-3 border-ink rounded shadow-hard-lg p-6 max-w-110 w-[calc(100vw-40px)] backdrop:bg-ink/40"
     >
       <h2 className="text-2xl font-extrabold mt-0 mb-4">Keyboard shortcuts</h2>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2.5">

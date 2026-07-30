@@ -1,9 +1,16 @@
-/* Headless two-client smoke test of the full multiplayer flow. */
+/* Headless two-client smoke test of the full multiplayer flow.
+ *
+ * The socket handshake requires a verified Supabase session, so this signs in as
+ * two real confirmed accounts rather than asserting an identity. There is
+ * deliberately no test bypass on the server — an authentication hole that only
+ * opens for the test suite is still an authentication hole.
+ *
+ * Set SMOKE_A_EMAIL/PASSWORD and SMOKE_B_EMAIL/PASSWORD in .env.local. */
+import { createClient } from "@supabase/supabase-js";
 import { io, type Socket } from "socket.io-client";
+import { usernameFromEmail } from "../lib/username";
 
 const URL = `http://localhost:${process.env.PORT ?? 4123}`;
-const A_ID = "smoke-player-aaaa-1111";
-const B_ID = "smoke-player-bbbb-2222";
 
 const results: string[] = [];
 function check(label: string, ok: boolean) {
@@ -11,8 +18,54 @@ function check(label: string, ok: boolean) {
   if (!ok) console.error(`FAILED: ${label}`);
 }
 
-function connect(playerId: string, name: string): Socket {
-  return io(URL, { auth: { playerId, name }, transports: ["websocket"] });
+interface TestUser {
+  id: string;
+  name: string;
+  accessToken: string;
+}
+
+function required(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    console.error(
+      `SKIPPED: ${name} is not set. This test needs two confirmed Supabase ` +
+        `accounts — see the smoke test section of .env.example.`,
+    );
+    process.exit(0);
+  }
+  return value;
+}
+
+async function signIn(emailVar: string, passwordVar: string): Promise<TestUser> {
+  const supabaseUrl = required("NEXT_PUBLIC_SUPABASE_URL");
+  const supabaseKey = required("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+  const email = required(emailVar);
+  const password = required(passwordVar);
+
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error || !data.session) {
+    console.error(
+      `SMOKE TEST ERROR: could not sign in as ${email} — ${error?.message ?? "no session"}. ` +
+        `Is the account confirmed?`,
+    );
+    process.exit(1);
+  }
+  return {
+    id: data.user.id,
+    // Matches what the server derives, so name assertions below are meaningful.
+    name: usernameFromEmail(email),
+    accessToken: data.session.access_token,
+  };
+}
+
+function connect(user: TestUser): Socket {
+  return io(URL, {
+    auth: { accessToken: user.accessToken },
+    transports: ["websocket"],
+  });
 }
 
 function once<T>(s: Socket, event: string, timeoutMs = 4000): Promise<T> {
@@ -33,12 +86,37 @@ const identity = Array.from({ length: 9 }, (_, i) => i + 1);
 const reversed = [...identity].reverse();
 
 async function main() {
-  const a = connect(A_ID, "Ana");
-  const b = connect(B_ID, "Bea");
+  const userA = await signIn("SMOKE_A_EMAIL", "SMOKE_A_PASSWORD");
+  const userB = await signIn("SMOKE_B_EMAIL", "SMOKE_B_PASSWORD");
+
+  // An unauthenticated handshake must be refused outright — this is the check
+  // that matters most, so it runs before anything else.
+  const anon = io(URL, { auth: {}, transports: ["websocket"] });
+  const anonResult = await Promise.race([
+    once<Error>(anon, "connect_error").then(() => "rejected"),
+    once(anon, "connect").then(() => "connected"),
+  ]).catch(() => "timeout");
+  check("unauthenticated handshake is rejected", anonResult === "rejected");
+  anon.close();
+
+  const forged = io(URL, {
+    auth: { accessToken: "not.a.real.token" },
+    transports: ["websocket"],
+  });
+  const forgedResult = await Promise.race([
+    once<Error>(forged, "connect_error").then(() => "rejected"),
+    once(forged, "connect").then(() => "connected"),
+  ]).catch(() => "timeout");
+  check("forged token is rejected", forgedResult === "rejected");
+  forged.close();
+
+  const a = connect(userA);
+  const b = connect(userB);
   await Promise.all([once(a, "connect"), once(b, "connect")]);
 
-  // Create + join
-  const created = (await emitAck(a, "create_room", { name: "Ana", size: 3 })) as {
+  // Create + join. Neither payload carries a name — the server takes it from
+  // the authenticated session.
+  const created = (await emitAck(a, "create_room", { size: 3 })) as {
     ok: boolean;
     data: { code: string };
   };
@@ -46,17 +124,27 @@ async function main() {
   const code = created.data.code;
 
   const joinedPromise = once<{ name: string }>(a, "player_joined");
-  const joined = (await emitAck(b, "join_room", { code, name: "Bea" })) as {
+  const joined = (await emitAck(b, "join_room", { code })) as {
     ok: boolean;
     data: { players: { name: string }[]; status: string };
   };
   check("join_room acks with 2 players in lobby", joined.ok && joined.data.players.length === 2);
-  check("host receives player_joined", (await joinedPromise).name === "Bea");
+  check(
+    "host receives player_joined with the authenticated username",
+    (await joinedPromise).name === userB.name,
+  );
+  check(
+    "seat names come from the accounts, not the payload",
+    joined.data.players.every((p) => p.name === userA.name || p.name === userB.name),
+  );
 
-  const badJoin = (await emitAck(connect("smoke-ghost-9999", "Ghost"), "join_room", {
-    code: "NO-SUCHROOM",
-    name: "Ghost",
-  })) as { ok: boolean; error?: { code: string } };
+  // Reuses A's socket rather than a third connection: one account is one player
+  // now, so a spare socket for an existing account would supersede it. A failed
+  // join leaves the caller's own room membership untouched.
+  const badJoin = (await emitAck(a, "join_room", { code: "NO-SUCHROOM" })) as {
+    ok: boolean;
+    error?: { code: string };
+  };
   check("joining a missing room fails with not_found", !badJoin.ok && badJoin.error?.code === "not_found");
 
   // Ready + start
@@ -113,7 +201,7 @@ async function main() {
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) {
     if (winner.current) break;
     const caller = turnSeat === 0 ? a : b;
-    lastCaller = turnSeat === 0 ? A_ID : B_ID;
+    lastCaller = turnSeat === 0 ? userA.id : userB.id;
     const before = turnSeat;
     caller.emit("call_number", { number: n });
     const deadline = Date.now() + 2000;
@@ -126,11 +214,11 @@ async function main() {
   check("tie goes to the caller", winner.current?.winnerId === lastCaller);
   check("results include both players' lines", winner.current?.results.length === 2);
 
-  // Reconnection: a brand-new socket with A's UUID restores full state.
+  // Reconnection: a brand-new socket for the same account restores full state.
   a.disconnect();
-  const a2 = connect(A_ID, "Ana");
+  const a2 = connect(userA);
   await once(a2, "connect");
-  const rejoin = (await emitAck(a2, "join_room", { code, name: "Ana" })) as {
+  const rejoin = (await emitAck(a2, "join_room", { code })) as {
     ok: boolean;
     data: { status: string; yourBoard?: number[]; calledNumbers: number[] };
   };

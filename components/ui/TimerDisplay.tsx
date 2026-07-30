@@ -8,7 +8,7 @@ export function TimerDisplay({
   alert?: boolean;
 }) {
   return (
-    <div className="flex flex-col justify-center gap-1 px-5 py-1.5 min-w-[140px]">
+    <div className="flex flex-col justify-center gap-1 px-5 py-1.5 min-w-35">
       <span
         className={`font-mono font-bold text-2xl ${alert ? "text-danger" : ""}`}
       >

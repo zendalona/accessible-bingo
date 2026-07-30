@@ -8,21 +8,19 @@ import type {
   ServerToClientEvents,
   SocketData,
 } from "./types";
+import { authenticateSocket } from "./auth";
 import { evaluate } from "./bingoGame";
 import { LiveKitTokenService, loadLiveKitConfig } from "./livekit/tokenService";
 import { RoomManager, type RemovalOutcome } from "./roomManager";
-import {
-  ValidationError,
-  normalizeRoomCode,
-  validateName,
-  validatePlayerId,
-  validateSize,
-} from "./validators";
+import { ValidationError, normalizeRoomCode, validateSize } from "./validators";
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents, Record<never, never>, SocketData>;
 type Sock = Socket<ClientToServerEvents, ServerToClientEvents, Record<never, never>, SocketData>;
 
 const channel = (code: string) => `room:${code}`;
+
+/** Node fires anything longer than this immediately. */
+const MAX_TIMER_MS = 2_147_483_647;
 
 function toGameError(e: unknown): GameError {
   if (e instanceof ValidationError) return { code: e.code, message: e.message };
@@ -72,7 +70,9 @@ export function registerSocketHandlers(io: IO) {
       "[livekit] LIVEKIT_API_KEY/LIVEKIT_API_SECRET not set — voice chat disabled.",
     );
   }
-  // Latest socket per player UUID — used for personalized (board-carrying) emits.
+  // Latest socket per authenticated user id — used for personalized
+  // (board-carrying) emits. One account is one player, so a second tab
+  // supersedes the first rather than becoming a second seat.
   const socketsByPlayer = new Map<string, string>();
 
   /** game_state_updated carries each recipient's own board and nothing more. */
@@ -97,27 +97,51 @@ export function registerSocketHandlers(io: IO) {
     if (outcome.walkover) io.to(channel(code)).emit("winner_declared", outcome.walkover);
   }
 
-  io.use((socket, next) => {
+  // Nothing reaches a handler until the Supabase session behind the handshake
+  // has been verified. Every later handler can therefore trust socket.data.
+  io.use(async (socket, next) => {
     try {
-      const auth = socket.handshake.auth ?? {};
-      socket.data.playerId = validatePlayerId(auth.playerId);
-      socket.data.name = typeof auth.name === "string" ? auth.name.trim().slice(0, 24) : "";
+      const identity = await authenticateSocket(socket.handshake.auth?.accessToken);
+      socket.data.userId = identity.userId;
+      socket.data.username = identity.username;
+      socket.data.expiresAtMs = identity.expiresAtMs;
       next();
     } catch (e) {
-      next(e instanceof Error ? e : new Error("Unauthorized"));
+      // socket.io serializes `message` to the client's connect_error handler.
+      next(e instanceof Error ? e : new Error("Please sign in to play."));
     }
   });
 
   io.on("connection", (socket: Sock) => {
-    const playerId = socket.data.playerId;
+    const playerId = socket.data.userId;
+
+    // The same account elsewhere: tell the older socket instead of leaving it
+    // on a board that quietly stops receiving personalized updates.
+    const prior = socketsByPlayer.get(playerId);
+    if (prior && prior !== socket.id) {
+      io.to(prior).emit("session_superseded");
+    }
     socketsByPlayer.set(playerId, socket.id);
+
+    // A verified session does not last forever. Dropping the socket at expiry
+    // forces a reconnect with a fresh token; the 60s disconnect grace in
+    // RoomManager covers the gap, so the seat, board and progress survive.
+    //
+    // Only scheduled when the token actually carries a sane expiry: a missing
+    // one would otherwise drop the socket immediately and put the client in a
+    // reconnect loop, and a nonsense one past Node's 32-bit timer limit would
+    // fire straight away for the same reason.
+    const ttl = socket.data.expiresAtMs - Date.now();
+    const expiryTimer =
+      ttl > 0 && ttl <= MAX_TIMER_MS
+        ? setTimeout(() => socket.disconnect(true), ttl)
+        : null;
 
     socket.on("create_room", async (payload, ack) => {
       try {
-        const name = validateName(payload?.name ?? socket.data.name);
+        const name = socket.data.username;
         const size = validateSize(payload?.size);
         const room = await manager.createRoom(playerId, name, size);
-        socket.data.name = name;
         socket.data.roomCode = room.code;
         await socket.join(channel(room.code));
         socket.emit("room_created", publicSnapshot(room));
@@ -130,9 +154,8 @@ export function registerSocketHandlers(io: IO) {
     socket.on("join_room", async (payload, ack) => {
       try {
         const code = normalizeRoomCode(payload?.code);
-        const name = validateName(payload?.name ?? socket.data.name);
+        const name = socket.data.username;
         const { room, player, rejoined } = await manager.joinRoom(code, playerId, name);
-        socket.data.name = name;
         socket.data.roomCode = code;
         await socket.join(channel(code));
         if (!rejoined) {
@@ -232,7 +255,7 @@ export function registerSocketHandlers(io: IO) {
         }
         const token = await audioTokens.createToken({
           identity: playerId,
-          name: socket.data.name,
+          name: socket.data.username,
           roomCode: code,
         });
         ack?.({
@@ -245,10 +268,14 @@ export function registerSocketHandlers(io: IO) {
     });
 
     socket.on("disconnect", async () => {
-      // A newer socket for the same player (reload) may already own the mapping.
-      if (socketsByPlayer.get(playerId) === socket.id) {
-        socketsByPlayer.delete(playerId);
-      }
+      if (expiryTimer) clearTimeout(expiryTimer);
+      // A newer socket for the same account (reload, second tab) may already own
+      // this player. Everything below must stay inside the guard: marking the
+      // player disconnected while a live socket holds it would show them offline
+      // and hand their turn away, because nextTurnSeat prefers connected players.
+      if (socketsByPlayer.get(playerId) !== socket.id) return;
+      socketsByPlayer.delete(playerId);
+
       const code = socket.data.roomCode;
       if (!code) return;
       const room = await manager.markDisconnected(code, playerId, (outcome) =>

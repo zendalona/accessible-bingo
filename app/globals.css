@@ -42,6 +42,22 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* Windows high contrast and similar modes drop box-shadow, which is what gives
+   buttons and inputs their edge here. Keep a real border so controls do not
+   dissolve into the page. */
+@media (forced-colors: active) {
+  input,
+  button,
+  select,
+  textarea {
+    border: 3px solid ButtonBorder;
+  }
+
+  :focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
 /* Skip links are invisible until keyboard-focused. */
 .skip-link {
   position: absolute;

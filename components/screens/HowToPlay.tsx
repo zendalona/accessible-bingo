@@ -70,7 +70,7 @@ export function HowToPlay() {
         </Link>
       </header>
 
-      <main className="w-full max-w-[760px] mx-auto px-6 py-8 flex flex-col gap-8">
+      <main className="w-full max-w-190 mx-auto px-6 py-8 flex flex-col gap-8">
         <h1
           ref={headingRef}
           tabIndex={-1}

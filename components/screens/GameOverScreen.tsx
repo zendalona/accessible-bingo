@@ -55,7 +55,7 @@ export function GameOverScreen({
           Everyone stays in the room
         </span>
       </header>
-      <main className="w-full max-w-[880px] mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)] items-center">
+      <main className="w-full max-w-220 mx-auto px-6 py-3 flex-1 min-h-0 flex flex-col justify-center gap-[clamp(8px,2.2vh,20px)] items-center">
         <h1
           ref={headingRef}
           tabIndex={-1}
